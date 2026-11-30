@@ -13,12 +13,6 @@
     <!-- Fire OS 8 (Android 11): the only way back to the front from the background -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
-    <!-- Android 11+: package visibility for the Appstore and Amazon's App Tester -->
-    <queries>
-        <package android:name="com.amazon.venezia" />
-        <package android:name="com.amazon.sdktestclient" />
-    </queries>
-
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 

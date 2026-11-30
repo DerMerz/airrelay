@@ -13,15 +13,23 @@ additional permission applies.
 > modified version of that library, containing parts covered by the terms of the Amazon
 > Program Materials License Agreement, the licensors of this Program grant you additional
 > permission to convey the resulting work.
+>
+> If you modify this Program, or any covered work, by linking or combining it with the
+> Google Play Billing Library (com.android.billingclient:billing), or a modified version of
+> that library, containing parts covered by the terms of the Android Software Development
+> Kit License Agreement, the licensors of this Program grant you additional permission to
+> convey the resulting work.
 
 The SPDX form used in the file headers is
-`GPL-3.0-or-later WITH LicenseRef-AirRelay-Amazon-Appstore-SDK-exception`.
+`GPL-3.0-or-later WITH LicenseRef-AirRelay-Amazon-Appstore-SDK-exception`. The identifier
+names this file and stands for both permissions above.
 
 ## Which files it covers
 
 A copyright holder can only give this permission for code they hold the rights to. It covers:
 
-- all Kotlin sources under `receiver/src/` (main, debug and test),
+- all Kotlin sources under `receiver/src/` (main, debug, test and the store flavours
+  amazon, play, testAmazon and testPlay),
 - `receiver/src/main/cpp/crypto/` (AirRelay's own cryptography helpers, written in 2026 to
   replace UxPlay's `lib/crypto.c`, which is GPL-3.0 only and no longer compiled),
 - `receiver/src/main/cpp/playfair/playfair_pipe.*` and `playfair_bridge.c` (the process call

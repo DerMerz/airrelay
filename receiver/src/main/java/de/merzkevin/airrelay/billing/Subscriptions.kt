@@ -104,7 +104,7 @@ object Subscriptions : StoreClient.Listener {
     }
 
     /** Idempotent; the service and the activity both call it. */
-    fun init(context: Context, storeClient: StoreClient = AmazonStoreClient()) {
+    fun init(context: Context, storeClient: StoreClient = StoreClients.create()) {
         if (::app.isInitialized) return
         app = context.applicationContext
         // before the first publish: the test package (".dev", debug) skips the gate

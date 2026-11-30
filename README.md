@@ -71,11 +71,18 @@ git submodule update --init --depth 1
 export JAVA_HOME=<path to JDK 17>
 export ANDROID_HOME=<path to the Android SDK>
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew :receiver:assembleRelease      # first run takes about 10 min (OpenSSL, FFmpeg per ABI)
+./gradlew :receiver:assembleAmazonRelease   # first run takes about 10 min (OpenSSL, FFmpeg per ABI)
+./gradlew :receiver:bundlePlayRelease       # Google Play: app bundle (.aab)
 ./gradlew --stop
 ```
 
-Result: `receiver/build/outputs/apk/release/receiver-release.apk`. Without your own upload key it is
+Two store flavours: `amazon` (Amazon Appstore, In-App Purchasing) and `play` (Google Play, Play
+Billing Library). They share all code, the applicationId, the version line and the signing; only
+`receiver/src/amazon` and `receiver/src/play` differ. The billing code sits behind
+`billing/StoreClient.kt`.
+
+Result: `receiver/build/outputs/apk/amazon/release/receiver-amazon-release.apk`
+(Play: `receiver/build/outputs/bundle/playRelease/receiver-play-release.aab`). Without your own upload key it is
 signed with the local debug key: installable for trying it out, not for a store.
 Gradle reads your own key from `AIRRELAY_UPLOAD_KEYSTORE`, `AIRRELAY_UPLOAD_KEYSTORE_PASSWORD`
 or from `local.properties` (`storeFile`, `storePassword`, never check it in). With
@@ -83,10 +90,10 @@ or from `local.properties` (`storeFile`, `storePassword`, never check it in). Wi
 the debug key. `tools/build_release.sh` is the author's script for the store build and fetches the
 password from the macOS keychain; adapt it for other environments.
 
-`packageDebug` and `packageRelease` depend on the unit tests. If a test is red, the compatibility
-contract included, no APK is produced.
+Packaging (APK and bundle) of every variant depends on its unit tests. If a test is red, the
+compatibility contract included, nothing is produced.
 
-Tests: `./gradlew :receiver:testDebugUnitTest` (JVM_TEST_COUNT JVM tests). They include
+Tests: `./gradlew :receiver:testAmazonDebugUnitTest :receiver:testPlayDebugUnitTest` (JVM_TEST_COUNT JVM tests). They include
 `NativeHostTest`, which builds the native code for the build machine (`src/test/native/build_host.sh`)
 and checks the crypto rewrite against 144 values measured from the 0.1.0 binary
 (`src/test/resources/native/crypto-vectors-0.1.0.txt`; 141 equal, 3 intended differences where the
@@ -98,7 +105,7 @@ implementation with `python3 -I tools/verify_vectors_independent.py`. Counter-ch
 safeguard is removed once and the tests must turn red: `python3 tools/mutation_check.py`
 (MUTATION_COUNT safeguards).
 
-The file `receiver/src/main/assets/AppstoreAuthenticationKey.pem` is the app's public key from the
+The file `receiver/src/amazon/assets/AppstoreAuthenticationKey.pem` is the app's public key from the
 Amazon developer console (`BEGIN PUBLIC KEY`). The Appstore SDK uses it to check the signed
 responses. Your own store listing needs your own key.
 

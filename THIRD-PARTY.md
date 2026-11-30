@@ -2,7 +2,9 @@
 
 AirRelay as a whole is licensed under the GNU General Public License, version 3 or later (see
 `LICENSE`). The code by Kevin Merz carries an additional permission to link with the Amazon Appstore
-SDK (see `LICENSE-EXCEPTION.md`, which also lists the files it covers). This list names what is
+SDK and with the Google Play Billing Library (see `LICENSE-EXCEPTION.md`, which also lists the
+files it covers). The app is built in two store flavours: `amazon` (Amazon Appstore) and `play`
+(Google Play); each contains only its own store library. This list names what is
 inside, under which license it is distributed, where its source code is, and in which file of the
 APK it ends up (`libairrelay_native.so` is the app's library, `libairrelay_playfair.so` a separate
 program).
@@ -23,9 +25,10 @@ folder of each library under `receiver/src/main/cpp/third_party/`.
 | FFmpeg, only the ALAC decoder (`--disable-all --enable-decoder=alac`, without `--enable-gpl`) | n8.1.2, submodule `third_party/ffmpeg` | LGPL-2.1 or later | https://github.com/FFmpeg/FFmpeg | `third_party/ffmpeg/COPYING.LGPLv2.1` |
 | Oboe (audio output) | 1.9.3, submodule `third_party/oboe`, statically linked | Apache-2.0 | https://github.com/google/oboe | `third_party/oboe/LICENSE` |
 | libc++ from the Android NDK 27 | statically linked | Apache-2.0 with LLVM exception | https://developer.android.com/ndk | in the NDK |
-| Amazon Appstore SDK (`com.amazon.device:amazon-appstore-sdk`) | 3.0.9, Maven Central | Amazon, proprietary | downloaded during the build, not part of this repository | |
+| Amazon Appstore SDK (`com.amazon.device:amazon-appstore-sdk`), `amazon` flavour only | 3.0.9, Maven Central | Amazon, proprietary | downloaded during the build, not part of this repository | |
+| Google Play Billing Library (`com.android.billingclient:billing`) with what it pulls in, `play` flavour only, in `classes.dex` | 9.1.0, Maven (Google) | Android Software Development Kit License Agreement, proprietary | downloaded during the build, not part of this repository | https://developer.android.com/studio/terms |
 | AndroidX Media3 (ExoPlayer), only `media3-exoplayer` and `media3-exoplayer-hls` with what they pull in: `media3-common`, `media3-container`, `media3-database`, `media3-datasource`, `media3-decoder`, `media3-extractor`; plays HLS video handed over by a sender (since 0.1.5), in `classes.dex` | 1.8.0, Maven (Google) | Apache-2.0 | https://github.com/androidx/media | downloaded during the build, text: https://www.apache.org/licenses/LICENSE-2.0 |
-| Libraries Media3 depends on, in `classes.dex` where R8 keeps them: AndroidX `annotation` (with `annotation-jvm`), `annotation-experimental`, `collection`, `concurrent-futures`, `core`, `core-common`, `core-runtime`, `exifinterface`, `lifecycle-common`, `lifecycle-runtime`, `versionedparcelable`; Guava (`guava`, `failureaccess`, `listenablefuture`); annotations `jsr305`, `error_prone_annotations`, `j2objc-annotations` | as resolved by Gradle (`./gradlew :receiver:dependencies --configuration releaseRuntimeClasspath`), Maven | Apache-2.0 | https://android.googlesource.com/platform/frameworks/support, https://github.com/google/guava, https://github.com/google/error-prone, https://github.com/google/j2objc | downloaded during the build |
+| Libraries Media3 depends on, in `classes.dex` where R8 keeps them: AndroidX `annotation` (with `annotation-jvm`), `annotation-experimental`, `collection`, `concurrent-futures`, `core`, `core-common`, `core-runtime`, `exifinterface`, `lifecycle-common`, `lifecycle-runtime`, `versionedparcelable`; Guava (`guava`, `failureaccess`, `listenablefuture`); annotations `jsr305`, `error_prone_annotations`, `j2objc-annotations` | as resolved by Gradle (`./gradlew :receiver:dependencies --configuration amazonReleaseRuntimeClasspath`, `playReleaseRuntimeClasspath`), Maven | Apache-2.0 | https://android.googlesource.com/platform/frameworks/support, https://github.com/google/guava, https://github.com/google/error-prone, https://github.com/google/j2objc | downloaded during the build |
 | Checker Framework qualifiers (`checker-qual`), annotations only | as resolved by Gradle, Maven | MIT | https://github.com/typetools/checker-framework | downloaded during the build |
 | Kotlin standard library (`kotlin-stdlib`) with the JetBrains annotations (`annotations`) | as resolved by Gradle, Maven | Apache-2.0 | https://github.com/JetBrains/kotlin, https://github.com/JetBrains/java-annotations | downloaded during the build |
 

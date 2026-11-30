@@ -70,8 +70,11 @@ class GuardsExistTest {
 
     @Test fun onlyFulfilledIsEverReportedToAmazon() {
         // UNAVAILABLE, NOT_ELIGIBLE and EXISTING_PURCHASE cancel and refund a subscription
-        val src = File(moduleDir, "src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }
+        val src = listOf("src/main/java", "src/amazon/java").flatMap { File(moduleDir, it).walkTopDown().toList() }
+            .filter { it.isFile && it.extension == "kt" }
             .joinToString("\n") { it.readText() }
+        assertTrue("the Amazon client left the amazon flavour",
+            File(moduleDir, "src/amazon/java/de/merzkevin/airrelay/billing/AmazonStoreClient.kt").exists())
         for (bad in listOf("FulfillmentResult.UNAVAILABLE", "FulfillmentResult.NOT_ELIGIBLE", "FulfillmentResult.EXISTING_PURCHASE")) {
             assertFalse("$bad refunds the customer", src.contains(bad))
         }

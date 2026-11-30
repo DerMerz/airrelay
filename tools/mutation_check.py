@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAIN = "receiver/src/main/java/de/merzkevin/airrelay/"
 CORE = MAIN + "core/"
+PLAY = "receiver/src/play/java/de/merzkevin/airrelay/billing/"
 
 # (description, file, original text, mutated text)
 MUTATIONS = [
@@ -97,8 +98,8 @@ MUTATIONS = [
     ("contract: boot receiver removed from the manifest", "receiver/src/main/AndroidManifest.xml",
      "<action android:name=\"android.intent.action.BOOT_COMPLETED\" />", ""),
     ("guard: packaging no longer waits for the tests", "receiver/build.gradle.kts",
-     "tasks.matching { it.name == \"package${variant}\" }.configureEach { dependsOn(\"test${variant}UnitTest\") }",
-     "tasks.matching { it.name == \"package${variant}\" }.configureEach { }"),
+     "        .configureEach { dependsOn(\"test${variant}UnitTest\") }",
+     "        .configureEach { }"),
     ("guard: contract test made skippable", "receiver/src/test/java/de/merzkevin/airrelay/core/CompatContractTest.kt",
      "    @Test\n    fun contractIsUnchanged() {", "    @org.junit.Ignore @Test\n    fun contractIsUnchanged() {"),
     ("guard: screen table lost rows", "receiver/src/test/resources/de/merzkevin/airrelay/core/screen-table.txt",
@@ -163,7 +164,7 @@ MUTATIONS = [
      "    cbs->report_client_request = _report_client_request;\n", ""),
     ("gate: refused sender gets an empty 200", "receiver/src/main/cpp/patches/UxPlay/0007-refuse-unadmitted-client-with-403.patch",
      "403, \"Forbidden\"", "200, \"OK\""),
-    ("amazon: fulfillment result refunds", MAIN + "billing/AmazonStoreClient.kt",
+    ("amazon: fulfillment result refunds", "receiver/src/amazon/java/de/merzkevin/airrelay/billing/AmazonStoreClient.kt",
      "FulfillmentResult.FULFILLED)", "FulfillmentResult.UNAVAILABLE)"),
     ("fire os 8: alert also on Fire OS 7", CORE + "ReceiverConfig.kt",
      "fun needsFullScreenAlert(sdkInt: Int): Boolean = sdkInt >= 29", "fun needsFullScreenAlert(sdkInt: Int): Boolean = sdkInt >= 28"),
@@ -334,6 +335,47 @@ MUTATIONS = [
      "    outputs.upToDateWhen { false } // T-31g: tests always run\n", ""),
     ("guard: unit test results may come from a cache", "receiver/build.gradle.kts",
      "    outputs.cacheIf { false }\n", ""),
+    # ---- T-AIRRELAY-PLAY: Play Billing logic and the translation of the library types ----
+    ("play: pending purchase unlocks", PLAY + "PlayBillingCore.kt",
+     "if (p.state != PlayPurchaseState.PURCHASED || p.suspended) {", "if (p.suspended) {"),
+    ("play: suspended subscription unlocks", PLAY + "PlayBillingCore.kt",
+     "if (p.state != PlayPurchaseState.PURCHASED || p.suspended) {", "if (p.state != PlayPurchaseState.PURCHASED) {"),
+    ("play: foreign product unlocks", PLAY + "PlayBillingCore.kt",
+     "val sku = p.products.firstOrNull { it in Skus.ALL } ?: return null", "val sku = p.products.firstOrNull() ?: return null"),
+    ("play: pending purchase acknowledged", PLAY + "PlayBillingCore.kt",
+     "if (p.state != PlayPurchaseState.PURCHASED) {", "if (false) {"),
+    ("play: acknowledged purchase acknowledged again", PLAY + "PlayBillingCore.kt",
+     "if (p.acknowledged) {\n            acknowledged += p.token\n            return\n        }\n", ""),
+    ("play: acknowledgement sent twice while in flight", PLAY + "PlayBillingCore.kt",
+     "if (token in acknowledged || token in acknowledging) {", "if (token in acknowledged) {"),
+    ("play: failed acknowledgement marked done", PLAY + "PlayBillingCore.kt",
+     "if (code == PlayCode.OK) {\n                    acknowledged += token", "if (true) {\n                    acknowledged += token"),
+    ("play: pending reported as success", PLAY + "PlayBillingCore.kt",
+     "purchases.any { it.state == PlayPurchaseState.PENDING } -> listener.onPurchase(PurchaseResult.PENDING, null)", "purchases.any { it.state == PlayPurchaseState.PENDING } -> listener.onPurchase(PurchaseResult.SUCCESSFUL, null)"),
+    ("play: paid introductory offer counts as free trial", PLAY + "PlayBillingCore.kt",
+     "&& it.phases.first().priceMicros == 0L", ""),
+    ("play: failed connect counts as connected", PLAY + "PlayBillingCore.kt",
+     "connected = code == PlayCode.OK", "connected = true"),
+    ("play: cancel reported as success", PLAY + "PlayBillingCore.kt",
+     "PlayCode.OK -> PurchaseResult.SUCCESSFUL\n            PlayCode.USER_CANCELED,", "PlayCode.OK, PlayCode.USER_CANCELED -> PurchaseResult.SUCCESSFUL\n            "),
+    ("play: already owned reported as failure", PLAY + "PlayBillingCore.kt",
+     "PlayCode.ITEM_ALREADY_OWNED -> PurchaseResult.ALREADY_PURCHASED", "PlayCode.ITEM_ALREADY_OWNED -> PurchaseResult.FAILED"),
+    ("play: product id not the Amazon parent sku", PLAY + "PlayBillingCore.kt",
+     "const val PRODUCT_ID = Skus.PARENT", "const val PRODUCT_ID = Skus.YEARLY"),
+    ("play translate: suspended flag dropped", PLAY + "PlayStoreClient.kt",
+     "suspended = p.isSuspended,", "suspended = false,"),
+    ("play translate: pending read as purchased", PLAY + "PlayStoreClient.kt",
+     "Purchase.PurchaseState.PENDING -> PlayPurchaseState.PENDING", "Purchase.PurchaseState.PENDING -> PlayPurchaseState.PURCHASED"),
+    ("play translate: acknowledged flag forced", PLAY + "PlayStoreClient.kt",
+     "acknowledged = p.isAcknowledged,", "acknowledged = true,"),
+    ("play translate: cancel read as ok", PLAY + "PlayStoreClient.kt",
+     "BillingResponseCode.USER_CANCELED -> PlayCode.USER_CANCELED", "BillingResponseCode.USER_CANCELED -> PlayCode.OK"),
+    ("play translate: already owned lost", PLAY + "PlayStoreClient.kt",
+     "        BillingResponseCode.ITEM_ALREADY_OWNED -> PlayCode.ITEM_ALREADY_OWNED\n", ""),
+    ("play translate: offer id dropped (trial looks like base plan)", PLAY + "PlayStoreClient.kt",
+     "PlayOffer(o.basePlanId, o.offerId, o.offerToken,", "PlayOffer(o.basePlanId, null, o.offerToken,"),
+    ("play manifest keeps FULL_SCREEN_INTENT", "receiver/src/play/AndroidManifest.xml",
+     '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />\n', ""),
 ]
 
 
@@ -342,7 +384,8 @@ def run_tests() -> int:
     # Without it a stale compile (macOS file-watching lag, the same cause as the always-run fix in
     # build.gradle.kts) ran the test against un-mutated bytecode and reported a real mutant as GREEN
     # (T-31g, mutant 141 flaked on c85b20b: isTestPackage(dev, false) was not recompiled).
-    r = subprocess.run(["./gradlew", ":receiver:testDebugUnitTest", "--offline", "--rerun-tasks",
+    r = subprocess.run(["./gradlew", ":receiver:testAmazonDebugUnitTest", ":receiver:testPlayDebugUnitTest",
+                        "--continue", "--offline", "--rerun-tasks",
                         "-q", "--console=plain"],
                        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return r.returncode
