@@ -1,8 +1,15 @@
 #!/bin/bash
-# Amazon store build: signed with the upload key, checked before it is handed out.
+# Store build: signed with the upload key, checked before it is handed out.
 #
-#   tools/build_release.sh
+#   tools/build_release.sh [amazon|play]     (default: amazon)
 #
+# play: builds the release APK and AAB of the Play flavour. The upload key comes from the
+# environment only (AIRRELAY_UPLOAD_KEYSTORE, AIRRELAY_UPLOAD_KEYSTORE_PASSWORD,
+# AIRRELAY_UPLOAD_KEY_ALIAS, AIRRELAY_UPLOAD_KEY_PASSWORD); a missing value stops the build.
+# Fails if either file is signed with the Android debug certificate or anything but the upload key.
+# tools/test_build_release.sh checks the failure paths without running Gradle.
+#
+# amazon:
 # Reads the keystore password from the macOS keychain (service airrelay-upload-keystore,
 # account kevin). Fails if the upload key is missing instead of falling back to the debug
 # key, if the APK is signed with anything else, if a test file for the App Tester ended up
@@ -11,6 +18,12 @@
 # tagged v<versionName> (the GPL source of a store version is exactly that tag).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+STORE="${1:-amazon}"
+if [ "$STORE" != amazon ] && [ "$STORE" != play ]; then
+    echo "usage: $0 [amazon|play]" >&2
+    exit 2
+fi
 
 VERSION_NAME="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' receiver/build.gradle.kts)"
 if [ "${AIRRELAY_ALLOW_UNTAGGED:-0}" != 1 ]; then
@@ -30,6 +43,80 @@ export JAVA_HOME ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME"
 
 # SHA-256 of the upload certificate (keytool -list -v, apksigner --print-certs)
 UPLOAD_CERT_SHA256="9b305bbdfdaba06171cdfb7c8082ff14cfac50a9598f42bd4ea621dec7e449c8"
+
+check_native_libs() {
+    local apk="$1" abi
+    for abi in armeabi-v7a arm64-v8a; do
+        if ! unzip -l "$apk" | grep -q "lib/$abi/libairrelay_playfair.so"; then
+            echo "FAIL: playfair helper missing for $abi (mirroring would fail at SETUP)" >&2
+            exit 1
+        fi
+    done
+    if "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'extractNativeLibs.*=false'; then
+        echo "FAIL: extractNativeLibs is false, the helper could not be started" >&2
+        exit 1
+    fi
+}
+
+build_play() {
+    local var missing=0
+    for var in AIRRELAY_UPLOAD_KEYSTORE AIRRELAY_UPLOAD_KEYSTORE_PASSWORD AIRRELAY_UPLOAD_KEY_ALIAS AIRRELAY_UPLOAD_KEY_PASSWORD; do
+        if [ -z "${!var:-}" ]; then
+            echo "FAIL: $var is not set; a Play build is signed with the upload key only, never the debug key" >&2
+            missing=1
+        fi
+    done
+    if [ "$missing" = 1 ]; then
+        exit 1
+    fi
+    if [ ! -f "$AIRRELAY_UPLOAD_KEYSTORE" ]; then
+        echo "FAIL: keystore $AIRRELAY_UPLOAD_KEYSTORE does not exist" >&2
+        exit 1
+    fi
+    export AIRRELAY_UPLOAD_KEYSTORE AIRRELAY_UPLOAD_KEYSTORE_PASSWORD AIRRELAY_UPLOAD_KEY_ALIAS AIRRELAY_UPLOAD_KEY_PASSWORD
+    export AIRRELAY_REQUIRE_UPLOAD_KEY=1
+
+    local gradlew="${AIRRELAY_GRADLEW:-./gradlew}"
+    local expected="${AIRRELAY_UPLOAD_CERT_SHA256:-$UPLOAD_CERT_SHA256}"
+    local apk=receiver/build/outputs/apk/play/release/receiver-play-release.apk
+    local aab=receiver/build/outputs/bundle/playRelease/receiver-play-release.aab
+
+    "$gradlew" :receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain
+
+    local certs
+    certs="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk")"
+    if grep -q "CN=Android Debug" <<<"$certs"; then
+        echo "FAIL: $apk is signed with the Android debug certificate" >&2
+        exit 1
+    fi
+    if ! grep -q "certificate SHA-256 digest: $expected" <<<"$certs"; then
+        echo "FAIL: $apk is not signed with the upload key" >&2
+        echo "$certs" >&2
+        exit 1
+    fi
+
+    local jar
+    jar="$("$JAVA_HOME/bin/jarsigner" -verify -verbose -certs "$aab")"
+    if grep -q "CN=Android Debug" <<<"$jar"; then
+        echo "FAIL: $aab is signed with the Android debug certificate" >&2
+        exit 1
+    fi
+    if ! grep -q "jar verified" <<<"$jar"; then
+        echo "FAIL: $aab has no valid signature" >&2
+        exit 1
+    fi
+
+    check_native_libs "$apk"
+
+    ls -l "$apk" "$aab"
+    echo "OK: Play APK and AAB signed with the upload key ($expected)"
+    "$gradlew" --stop >/dev/null
+}
+
+if [ "$STORE" = play ]; then
+    build_play
+    exit 0
+fi
 
 # Amazon's public key: dropped into ../store/amazon/ from the developer console, taken over
 # into the app's assets here (it is public, it belongs into the repository)

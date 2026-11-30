@@ -49,6 +49,13 @@ interface PlayPort {
     fun queryPurchases(done: (PlayCode, List<PlayPurchase>) -> Unit)
     fun launch(offerToken: String): PlayCode
     fun acknowledge(token: String, done: (PlayCode) -> Unit)
+    /** The connect attempt timed out: drop it, the next [connect] starts from scratch. */
+    fun abandonConnect()
+}
+
+/** Runs [task] once after [delayMs] on the main thread; the returned function cancels it. */
+fun interface PlayTimer {
+    fun schedule(delayMs: Long, task: () -> Unit): () -> Unit
 }
 
 /**
@@ -58,10 +65,16 @@ interface PlayPort {
  * acknowledged when seen (Google refunds it after three days otherwise), again at each
  * start until it holds.
  */
-class PlayBillingCore(private val port: PlayPort, private val listener: StoreClient.Listener) {
+class PlayBillingCore(
+    private val port: PlayPort,
+    private val listener: StoreClient.Listener,
+    private val timer: PlayTimer,
+    private val connectTimeoutMs: Long = CONNECT_TIMEOUT_MS,
+) {
 
     private var connected = false
     private var connecting = false
+    private var attempt = 0
     private val waiting = ArrayList<Pair<() -> Unit, () -> Unit>>()
 
     private val baseTokens = HashMap<String, String>()
@@ -232,22 +245,38 @@ class PlayBillingCore(private val port: PlayPort, private val listener: StoreCli
             return
         }
         connecting = true
+        val id = ++attempt
+        val cancelTimeout = timer.schedule(connectTimeoutMs) {
+            if (id == attempt && connecting) {
+                port.abandonConnect()
+                finishConnect(PlayCode.SERVICE_UNAVAILABLE)
+            }
+        }
         port.connect { code ->
-            connecting = false
-            connected = code == PlayCode.OK
-            val run = ArrayList(waiting)
-            waiting.clear()
-            for ((fail, ok) in run) {
-                if (connected) {
-                    ok()
-                } else {
-                    fail()
-                }
+            if (id == attempt && connecting) {
+                cancelTimeout()
+                finishConnect(code)
+            }
+        }
+    }
+
+    private fun finishConnect(code: PlayCode) {
+        connecting = false
+        connected = code == PlayCode.OK
+        val run = ArrayList(waiting)
+        waiting.clear()
+        for ((fail, ok) in run) {
+            if (connected) {
+                ok()
+            } else {
+                fail()
             }
         }
     }
 
     companion object {
+        const val CONNECT_TIMEOUT_MS = 10_000L
+
         fun purchaseResult(code: PlayCode): PurchaseResult = when (code) {
             PlayCode.OK -> PurchaseResult.SUCCESSFUL
             PlayCode.USER_CANCELED, PlayCode.DEVELOPER_ERROR, PlayCode.ERROR, PlayCode.OTHER -> PurchaseResult.FAILED

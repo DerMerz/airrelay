@@ -63,6 +63,34 @@ class PlayBillingCoreTest {
             acked += token
             if (holdAcks) heldAcks += done else done(ackCode)
         }
+
+        var abandoned = 0
+
+        override fun abandonConnect() {
+            abandoned++
+        }
+    }
+
+    /** Fake clock: tasks run only when the test advances time. */
+    private class FakeTimer : PlayTimer {
+        var now = 0L
+        private val tasks = ArrayList<Pair<Long, () -> Unit>>()
+
+        val pending: Int
+            get() = tasks.size
+
+        override fun schedule(delayMs: Long, task: () -> Unit): () -> Unit {
+            val entry = (now + delayMs) to task
+            tasks += entry
+            return { tasks.remove(entry) }
+        }
+
+        fun advance(ms: Long) {
+            now += ms
+            val due = tasks.filter { it.first <= now }
+            tasks.removeAll(due)
+            due.forEach { it.second() }
+        }
     }
 
     private class Answers : StoreClient.Listener {
@@ -95,7 +123,8 @@ class PlayBillingCoreTest {
 
     private val port = FakePort()
     private val answers = Answers()
-    private val core = PlayBillingCore(port, answers)
+    private val timer = FakeTimer()
+    private val core = PlayBillingCore(port, answers, timer, TIMEOUT)
 
     @Test
     fun productIdIsTheAmazonParentSkuAndBasePlansCoverBothTerms() {
@@ -335,7 +364,68 @@ class PlayBillingCoreTest {
         assertEquals(1, port.connects.size)
     }
 
+    @Test
+    fun aConnectionThatNeverAnswersFailsEveryWaitingRequestAtTheTimeout() {
+        port.autoConnect = false
+        core.requestUserData()
+        core.purchase(Skus.YEARLY)
+        timer.advance(TIMEOUT - 1)
+        assertTrue(answers.userData.isEmpty())
+        assertTrue(answers.purchases.isEmpty())
+        timer.advance(1)
+        assertEquals(listOf(false), answers.userData)
+        assertEquals(listOf(PurchaseResult.UNKNOWN to null), answers.purchases)
+        assertEquals(1, port.abandoned)
+    }
+
+    @Test
+    fun afterATimeoutTheNextRequestConnectsAgain() {
+        port.autoConnect = false
+        core.requestUserData()
+        timer.advance(TIMEOUT)
+        core.requestUserData()
+        assertEquals(2, port.connects.size)
+        port.connects[1](PlayCode.OK)
+        assertEquals(listOf(false, true), answers.userData)
+    }
+
+    @Test
+    fun aLateSetupAnswerAfterTheTimeoutRunsNothingTwice() {
+        port.autoConnect = false
+        core.purchase(Skus.YEARLY)
+        timer.advance(TIMEOUT)
+        port.connects[0](PlayCode.OK)
+        assertEquals(listOf(PurchaseResult.UNKNOWN to null), answers.purchases)
+        assertEquals(0, port.productQueries)
+        assertTrue(port.launched.isEmpty())
+    }
+
+    @Test
+    fun aLateSetupAnswerDoesNotFinishTheNextAttempt() {
+        port.autoConnect = false
+        core.requestUserData()
+        timer.advance(TIMEOUT)
+        core.requestUserData()
+        port.connects[0](PlayCode.OK)
+        assertEquals(listOf(false), answers.userData)
+        port.connects[1](PlayCode.OK)
+        assertEquals(listOf(false, true), answers.userData)
+    }
+
+    @Test
+    fun anAnswerInTimeCancelsTheTimeout() {
+        port.autoConnect = false
+        core.requestUserData()
+        port.connects[0](PlayCode.OK)
+        assertEquals(0, timer.pending)
+        timer.advance(TIMEOUT)
+        assertEquals(listOf(true), answers.userData)
+        assertEquals(0, port.abandoned)
+    }
+
     private companion object {
+        const val TIMEOUT = 10_000L
+
         fun phase(price: String, micros: Long, period: String) = PlayPhase(price, micros, period)
 
         fun offer(basePlan: String, offerId: String?, token: String, vararg phases: PlayPhase) =

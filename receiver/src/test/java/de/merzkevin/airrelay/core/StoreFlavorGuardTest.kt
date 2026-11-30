@@ -102,7 +102,11 @@ class StoreFlavorGuardTest {
                 "failuresMapToTheAmazonResults", "pendingPurchaseIsReportedAndNeverUnlocksOrAcknowledges",
                 "restoreAtStartFindsTheRunningSubscriptionAndAcknowledgesOnlyWhatIsOpen",
                 "offlineEveryRequestFailsSoTheCachedStatusDecides", "productIdIsTheAmazonParentSkuAndBasePlansCoverBothTerms",
-                "aFailedAcknowledgementIsRetriedAtTheNextStart", "anAcknowledgementInFlightIsNotSentTwice"),
+                "aFailedAcknowledgementIsRetriedAtTheNextStart", "anAcknowledgementInFlightIsNotSentTwice",
+                "aConnectionThatNeverAnswersFailsEveryWaitingRequestAtTheTimeout", "aLateSetupAnswerAfterTheTimeoutRunsNothingTwice"),
+            "src/testPlay/java/de/merzkevin/airrelay/billing/PlayStoreClientTest.kt" to listOf(
+                "aPurchaseWithoutAnActivityFailsAtOnceWithoutOpeningPlay", "aLaunchWithoutProductDetailsIsUnavailableWithoutOpeningPlay",
+                "aDisconnectDuringAPurchaseDeliversTheResultAndReconnectsToAcknowledge"),
             "src/testPlay/java/de/merzkevin/airrelay/billing/PlayTranslateTest.kt" to listOf(
                 "aPendingPurchaseStaysPendingAndAnOpenOneStaysUnacknowledged", "aBoughtPurchaseCarriesItsFlagsUnchanged",
                 "basePlansAndTrialOffersAreTranslatedPhaseByPhase", "everyResponseCodeMapsToItsMeaningAndUnknownOnesToOther"),

@@ -26,23 +26,40 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import java.lang.ref.WeakReference
 
+/** The few calls into [BillingClient] the adapter makes; a fake in tests. Answers may come on any thread. */
+internal interface PlayLibrary {
+    fun startConnection(setup: (BillingResult) -> Unit, disconnected: () -> Unit)
+    fun endConnection()
+    fun queryProductDetails(productId: String, done: (BillingResult, List<ProductDetails>) -> Unit)
+    fun queryPurchases(done: (BillingResult, List<Purchase>) -> Unit)
+    fun launch(activity: Activity, details: ProductDetails, offerToken: String): BillingResult
+    fun acknowledge(token: String, done: (BillingResult) -> Unit)
+}
+
 /** Google Play Billing Library. The only file that knows the library types; the logic is in [PlayBillingCore]. */
-class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
+class PlayStoreClient internal constructor(
+    private val newLibrary: (Application, PurchasesUpdatedListener) -> PlayLibrary,
+) : StoreClient, PlayPort, PurchasesUpdatedListener {
+
+    constructor() : this(::BillingLibrary)
 
     private val main = Handler(Looper.getMainLooper())
-    private lateinit var billing: BillingClient
+    private lateinit var app: Application
+    private lateinit var library: PlayLibrary
     private lateinit var core: PlayBillingCore
     private var details: ProductDetails? = null
     private var activity = WeakReference<Activity>(null)
 
     override fun start(context: Context, listener: StoreClient.Listener) {
-        val app = context.applicationContext as Application
+        app = context.applicationContext as Application
         app.registerActivityLifecycleCallbacks(ActivityTracker())
-        core = PlayBillingCore(this, listener)
-        billing = BillingClient.newBuilder(app)
-            .setListener(this)
-            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans().build())
-            .build()
+        core = PlayBillingCore(this, listener, PlayTimer { delayMs, task ->
+            val r = Runnable { task() }
+            main.postDelayed(r, delayMs)
+            val cancel: () -> Unit = { main.removeCallbacks(r) }
+            cancel
+        })
+        library = newLibrary(app, this)
     }
 
     override fun requestUserData() = core.requestUserData()
@@ -52,31 +69,44 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
     override fun notifyFulfillment(receiptId: String) = core.notifyFulfillment(receiptId)
 
     override fun connect(done: (PlayCode) -> Unit) {
+        val lib = library
         try {
-            billing.startConnection(object : BillingClientStateListener {
-                override fun onBillingSetupFinished(result: BillingResult) {
+            lib.startConnection(
+                setup = { result ->
                     Log.i(TAG, "setup: ${result.responseCode} ${result.debugMessage}")
-                    main.post { done(code(result)) }
-                }
-
-                override fun onBillingServiceDisconnected() {
-                    main.post { core.onDisconnected() }
-                }
-            })
+                    main.post {
+                        if (lib === library) {
+                            done(code(result))
+                        }
+                    }
+                },
+                disconnected = {
+                    main.post {
+                        if (lib === library) {
+                            core.onDisconnected()
+                        }
+                    }
+                },
+            )
         } catch (e: Exception) {
             Log.w(TAG, "startConnection failed", e)
             main.post { done(PlayCode.BILLING_UNAVAILABLE) }
         }
     }
 
+    override fun abandonConnect() {
+        Log.w(TAG, "setup timed out, starting over with a new client")
+        try {
+            library.endConnection()
+        } catch (e: Exception) {
+            Log.w(TAG, "endConnection failed", e)
+        }
+        library = newLibrary(app, this)
+    }
+
     override fun queryProduct(productId: String, done: (PlayCode, List<PlayOffer>?) -> Unit) {
-        val product = QueryProductDetailsParams.Product.newBuilder()
-            .setProductId(productId)
-            .setProductType(BillingClient.ProductType.SUBS)
-            .build()
-        val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
-        billing.queryProductDetailsAsync(params) { result, answer ->
-            val found = answer.productDetailsList.firstOrNull { it.productId == productId }
+        library.queryProductDetails(productId) { result, list ->
+            val found = list.firstOrNull { it.productId == productId }
             val offers = found?.let(PlayTranslate::offers)
             Log.i(TAG, "product: ${result.responseCode}, offers ${offers?.map { "${it.basePlanId}/${it.offerId}" }}")
             main.post {
@@ -89,8 +119,7 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
     }
 
     override fun queryPurchases(done: (PlayCode, List<PlayPurchase>) -> Unit) {
-        val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
-        billing.queryPurchasesAsync(params) { result, purchases ->
+        library.queryPurchases { result, purchases ->
             val mapped = purchases.map(PlayTranslate::purchase)
             Log.i(TAG, "purchases: ${result.responseCode}, ${mapped.map { it.state }}")
             main.post { done(code(result), mapped) }
@@ -100,14 +129,11 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
     override fun launch(offerToken: String): PlayCode {
         val d = details ?: return PlayCode.ITEM_UNAVAILABLE
         val a = activity.get() ?: return PlayCode.ERROR
-        val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).setOfferToken(offerToken).build()
-        val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(item)).build()
-        return code(billing.launchBillingFlow(a, params))
+        return code(library.launch(a, d, offerToken))
     }
 
     override fun acknowledge(token: String, done: (PlayCode) -> Unit) {
-        val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
-        billing.acknowledgePurchase(params) { result ->
+        library.acknowledge(token) { result ->
             Log.i(TAG, "acknowledge: ${result.responseCode}")
             main.post { done(code(result)) }
         }
@@ -141,6 +167,48 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
 
     private companion object {
         const val TAG = "AirRelayPlay"
+    }
+}
+
+private class BillingLibrary(app: Application, updates: PurchasesUpdatedListener) : PlayLibrary {
+
+    private val billing = BillingClient.newBuilder(app)
+        .setListener(updates)
+        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans().build())
+        .build()
+
+    override fun startConnection(setup: (BillingResult) -> Unit, disconnected: () -> Unit) {
+        billing.startConnection(object : BillingClientStateListener {
+            override fun onBillingSetupFinished(result: BillingResult) = setup(result)
+            override fun onBillingServiceDisconnected() = disconnected()
+        })
+    }
+
+    override fun endConnection() = billing.endConnection()
+
+    override fun queryProductDetails(productId: String, done: (BillingResult, List<ProductDetails>) -> Unit) {
+        val product = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(productId)
+            .setProductType(BillingClient.ProductType.SUBS)
+            .build()
+        val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
+        billing.queryProductDetailsAsync(params) { result, answer -> done(result, answer.productDetailsList) }
+    }
+
+    override fun queryPurchases(done: (BillingResult, List<Purchase>) -> Unit) {
+        val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
+        billing.queryPurchasesAsync(params) { result, purchases -> done(result, purchases) }
+    }
+
+    override fun launch(activity: Activity, details: ProductDetails, offerToken: String): BillingResult {
+        val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details).setOfferToken(offerToken).build()
+        val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(item)).build()
+        return billing.launchBillingFlow(activity, params)
+    }
+
+    override fun acknowledge(token: String, done: (BillingResult) -> Unit) {
+        val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
+        billing.acknowledgePurchase(params) { result -> done(result) }
     }
 }
 
