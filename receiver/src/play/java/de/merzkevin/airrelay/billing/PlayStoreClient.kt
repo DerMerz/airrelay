@@ -1,0 +1,174 @@
+/*
+ * AirRelay, Copyright (C) 2026 Kevin Merz
+ * SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-AirRelay-Amazon-Appstore-SDK-exception
+ * GNU GPL version 3 or later, with the additional permission in LICENSE-EXCEPTION.md.
+ */
+package de.merzkevin.airrelay.billing
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.android.billingclient.api.AcknowledgePurchaseParams
+import com.android.billingclient.api.BillingClient
+import com.android.billingclient.api.BillingClient.BillingResponseCode
+import com.android.billingclient.api.BillingClientStateListener
+import com.android.billingclient.api.BillingFlowParams
+import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.PendingPurchasesParams
+import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.Purchase
+import com.android.billingclient.api.PurchasesUpdatedListener
+import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.QueryPurchasesParams
+import java.lang.ref.WeakReference
+
+/** Google Play Billing Library. The only file that knows the library types; the logic is in [PlayBillingCore]. */
+class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var billing: BillingClient
+    private lateinit var core: PlayBillingCore
+    private var details: ProductDetails? = null
+    private var activity = WeakReference<Activity>(null)
+
+    override fun start(context: Context, listener: StoreClient.Listener) {
+        val app = context.applicationContext as Application
+        app.registerActivityLifecycleCallbacks(ActivityTracker())
+        core = PlayBillingCore(this, listener)
+        billing = BillingClient.newBuilder(app)
+            .setListener(this)
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans().build())
+            .build()
+    }
+
+    override fun requestUserData() = core.requestUserData()
+    override fun requestProducts(skus: Set<String>) = core.requestProducts(skus)
+    override fun requestReceipts(reset: Boolean) = core.requestReceipts()
+    override fun purchase(sku: String) = core.purchase(sku)
+    override fun notifyFulfillment(receiptId: String) = core.notifyFulfillment(receiptId)
+
+    override fun connect(done: (PlayCode) -> Unit) {
+        try {
+            billing.startConnection(object : BillingClientStateListener {
+                override fun onBillingSetupFinished(result: BillingResult) {
+                    Log.i(TAG, "setup: ${result.responseCode} ${result.debugMessage}")
+                    main.post { done(code(result)) }
+                }
+
+                override fun onBillingServiceDisconnected() {
+                    main.post { core.onDisconnected() }
+                }
+            })
+        } catch (e: Exception) {
+            Log.w(TAG, "startConnection failed", e)
+            main.post { done(PlayCode.BILLING_UNAVAILABLE) }
+        }
+    }
+
+    override fun queryProduct(productId: String, done: (PlayCode, List<PlayOffer>?) -> Unit) {
+        val product = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(productId)
+            .setProductType(BillingClient.ProductType.SUBS)
+            .build()
+        val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
+        billing.queryProductDetailsAsync(params) { result, answer ->
+            val found = answer.productDetailsList.firstOrNull { it.productId == productId }
+            val offers = found?.subscriptionOfferDetails?.map { o ->
+                PlayOffer(o.basePlanId, o.offerId, o.offerToken, o.pricingPhases.pricingPhaseList.map { p ->
+                    PlayPhase(p.formattedPrice, p.priceAmountMicros, p.billingPeriod)
+                })
+            }
+            Log.i(TAG, "product: ${result.responseCode}, offers ${offers?.map { "${it.basePlanId}/${it.offerId}" }}")
+            main.post {
+                if (found != null) {
+                    details = found
+                }
+                done(code(result), offers)
+            }
+        }
+    }
+
+    override fun queryPurchases(done: (PlayCode, List<PlayPurchase>) -> Unit) {
+        val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
+        billing.queryPurchasesAsync(params) { result, purchases ->
+            val mapped = purchases.map(::purchase)
+            Log.i(TAG, "purchases: ${result.responseCode}, ${mapped.map { it.state }}")
+            main.post { done(code(result), mapped) }
+        }
+    }
+
+    override fun launch(offerToken: String): PlayCode {
+        val d = details ?: return PlayCode.ITEM_UNAVAILABLE
+        val a = activity.get() ?: return PlayCode.ERROR
+        val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).setOfferToken(offerToken).build()
+        val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(item)).build()
+        return code(billing.launchBillingFlow(a, params))
+    }
+
+    override fun acknowledge(token: String, done: (PlayCode) -> Unit) {
+        val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
+        billing.acknowledgePurchase(params) { result ->
+            Log.i(TAG, "acknowledge: ${result.responseCode}")
+            main.post { done(code(result)) }
+        }
+    }
+
+    override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
+        val mapped = purchases.orEmpty().map(::purchase)
+        Log.i(TAG, "purchase answer: ${result.responseCode}, ${mapped.map { it.state }}")
+        main.post { core.onPurchasesUpdated(code(result), mapped) }
+    }
+
+    private fun purchase(p: Purchase) = PlayPurchase(
+        token = p.purchaseToken,
+        products = p.products,
+        state = when (p.purchaseState) {
+            Purchase.PurchaseState.PURCHASED -> PlayPurchaseState.PURCHASED
+            Purchase.PurchaseState.PENDING -> PlayPurchaseState.PENDING
+            else -> PlayPurchaseState.UNSPECIFIED
+        },
+        acknowledged = p.isAcknowledged,
+        suspended = p.isSuspended,
+    )
+
+    private fun code(r: BillingResult): PlayCode = when (r.responseCode) {
+        BillingResponseCode.OK -> PlayCode.OK
+        BillingResponseCode.USER_CANCELED -> PlayCode.USER_CANCELED
+        BillingResponseCode.ITEM_ALREADY_OWNED -> PlayCode.ITEM_ALREADY_OWNED
+        BillingResponseCode.ITEM_UNAVAILABLE -> PlayCode.ITEM_UNAVAILABLE
+        BillingResponseCode.NETWORK_ERROR -> PlayCode.NETWORK_ERROR
+        BillingResponseCode.SERVICE_UNAVAILABLE -> PlayCode.SERVICE_UNAVAILABLE
+        BillingResponseCode.BILLING_UNAVAILABLE -> PlayCode.BILLING_UNAVAILABLE
+        BillingResponseCode.SERVICE_DISCONNECTED -> PlayCode.SERVICE_DISCONNECTED
+        BillingResponseCode.FEATURE_NOT_SUPPORTED -> PlayCode.FEATURE_NOT_SUPPORTED
+        BillingResponseCode.DEVELOPER_ERROR -> PlayCode.DEVELOPER_ERROR
+        BillingResponseCode.ERROR -> PlayCode.ERROR
+        else -> PlayCode.OTHER
+    }
+
+    private inner class ActivityTracker : Application.ActivityLifecycleCallbacks {
+        override fun onActivityResumed(a: Activity) {
+            activity = WeakReference(a)
+        }
+
+        override fun onActivityPaused(a: Activity) {
+            if (activity.get() === a) {
+                activity = WeakReference(null)
+            }
+        }
+
+        override fun onActivityCreated(a: Activity, state: Bundle?) = Unit
+        override fun onActivityStarted(a: Activity) = Unit
+        override fun onActivityStopped(a: Activity) = Unit
+        override fun onActivitySaveInstanceState(a: Activity, state: Bundle) = Unit
+        override fun onActivityDestroyed(a: Activity) = Unit
+    }
+
+    private companion object {
+        const val TAG = "AirRelayPlay"
+    }
+}

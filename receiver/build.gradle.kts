@@ -74,6 +74,19 @@ android {
         }
     }
 
+    // Which store sells the subscription. Both flavours share applicationId, versionCode,
+    // signing and SKUs (defaultConfig above); only the billing code and its manifest entries
+    // differ (src/amazon, src/play). The two stores never update each other's install.
+    flavorDimensions += "store"
+    productFlavors {
+        create("amazon") {
+            dimension = "store"
+        }
+        create("play") {
+            dimension = "store"
+        }
+    }
+
     buildTypes {
         debug {
             // Side-by-side install next to a store install (different signature, same package
@@ -159,8 +172,9 @@ tasks.configureEach {
 // Blocker: no APK is packaged unless the unit tests are green, including the
 // compatibility contract (CompatContractTest) and the decision tables. There is no build
 // path around it; GuardsExistTest fails if this block disappears.
-listOf("Debug", "Release").forEach { variant ->
-    tasks.matching { it.name == "package${variant}" }.configureEach { dependsOn("test${variant}UnitTest") }
+listOf("AmazonDebug", "AmazonRelease", "PlayDebug", "PlayRelease").forEach { variant ->
+    tasks.matching { it.name == "package${variant}" || it.name == "package${variant}Bundle" }
+        .configureEach { dependsOn("test${variant}UnitTest") }
 }
 
 // Native host tests (NativeHostTest): the crypto rewrite and the playfair helper with its
@@ -207,7 +221,11 @@ tasks.withType<Zip>().configureEach {
 dependencies {
     // Amazon Appstore SDK (In-App Purchasing v3): a plain 460 KB jar from Maven Central, no
     // transitive dependencies, no manifest of its own (entries are in AndroidManifest.xml).
-    implementation("com.amazon.device:amazon-appstore-sdk:3.0.9")
+    "amazonImplementation"("com.amazon.device:amazon-appstore-sdk:3.0.9")
+    // Google Play Billing Library (Play flavour only): newest stable release per the release
+    // notes on developer.android.com (9.1.0, 18 June 2026); Google Maven itself was not
+    // reachable when this was written, check for a newer 9.x before a store build.
+    "playImplementation"("com.android.billingclient:billing:9.1.0")
     // HLS video player (since 0.1.5), store package and test package alike; only these two
     // modules, no media3-ui. HlsGuardTest fails if the store package loses it.
     implementation("androidx.media3:media3-exoplayer:1.8.0")

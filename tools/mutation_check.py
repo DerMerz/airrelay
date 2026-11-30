@@ -97,8 +97,8 @@ MUTATIONS = [
     ("contract: boot receiver removed from the manifest", "receiver/src/main/AndroidManifest.xml",
      "<action android:name=\"android.intent.action.BOOT_COMPLETED\" />", ""),
     ("guard: packaging no longer waits for the tests", "receiver/build.gradle.kts",
-     "tasks.matching { it.name == \"package${variant}\" }.configureEach { dependsOn(\"test${variant}UnitTest\") }",
-     "tasks.matching { it.name == \"package${variant}\" }.configureEach { }"),
+     "        .configureEach { dependsOn(\"test${variant}UnitTest\") }",
+     "        .configureEach { }"),
     ("guard: contract test made skippable", "receiver/src/test/java/de/merzkevin/airrelay/core/CompatContractTest.kt",
      "    @Test\n    fun contractIsUnchanged() {", "    @org.junit.Ignore @Test\n    fun contractIsUnchanged() {"),
     ("guard: screen table lost rows", "receiver/src/test/resources/de/merzkevin/airrelay/core/screen-table.txt",
@@ -163,7 +163,7 @@ MUTATIONS = [
      "    cbs->report_client_request = _report_client_request;\n", ""),
     ("gate: refused sender gets an empty 200", "receiver/src/main/cpp/patches/UxPlay/0007-refuse-unadmitted-client-with-403.patch",
      "403, \"Forbidden\"", "200, \"OK\""),
-    ("amazon: fulfillment result refunds", MAIN + "billing/AmazonStoreClient.kt",
+    ("amazon: fulfillment result refunds", "receiver/src/amazon/java/de/merzkevin/airrelay/billing/AmazonStoreClient.kt",
      "FulfillmentResult.FULFILLED)", "FulfillmentResult.UNAVAILABLE)"),
     ("fire os 8: alert also on Fire OS 7", CORE + "ReceiverConfig.kt",
      "fun needsFullScreenAlert(sdkInt: Int): Boolean = sdkInt >= 29", "fun needsFullScreenAlert(sdkInt: Int): Boolean = sdkInt >= 28"),
@@ -342,7 +342,8 @@ def run_tests() -> int:
     # Without it a stale compile (macOS file-watching lag, the same cause as the always-run fix in
     # build.gradle.kts) ran the test against un-mutated bytecode and reported a real mutant as GREEN
     # (T-31g, mutant 141 flaked on c85b20b: isTestPackage(dev, false) was not recompiled).
-    r = subprocess.run(["./gradlew", ":receiver:testDebugUnitTest", "--offline", "--rerun-tasks",
+    r = subprocess.run(["./gradlew", ":receiver:testAmazonDebugUnitTest", ":receiver:testPlayDebugUnitTest",
+                        "--continue", "--offline", "--rerun-tasks",
                         "-q", "--console=plain"],
                        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return r.returncode

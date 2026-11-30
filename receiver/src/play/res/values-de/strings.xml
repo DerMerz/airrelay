@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play flavour: texts of the main set that name Amazon or Fire TV -->
+<resources>
+    <string name="no_network_body">Dieser Fernseher ist mit keinem Netzwerk verbunden. Verbinde ihn mit demselben WLAN wie dein iPhone oder iPad.</string>
+    <string name="port_in_use_body">Eine andere App auf diesem Fernseher belegt den Netzwerkanschluss für die Bildschirmspiegelung. Beende andere Spiegel-Apps und versuche es erneut.</string>
+    <string name="start_failed_body">Beim Start ist ein Fehler aufgetreten. Versuche es erneut. Hilft das nicht, starte den Fernseher neu.</string>
+    <string name="licenses_intro">Diese App ist freie Software. Du darfst sie unter den Bedingungen der GNU General Public License, Version 3, weitergeben und verändern. Sie wird ohne jede Gewährleistung bereitgestellt.\n\nQuelltext: %1$s\n\nEnthaltene Software:\n• android-airplay-server von jqssun (GPL-3.0), Grundlage dieser App\n• UxPlay (GPL-3.0), mit Teilen aus RPiPlay und ShairPlay (LGPL-2.1 oder neuer) sowie playfair (GPL)\n• libplist (LGPL-2.1 oder neuer)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, nur der ALAC-Decoder (LGPL-2.1 oder neuer)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava und die Kotlin-Standardbibliothek (Apache-2.0), Checker-Framework-Annotationen (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone und iPad sind Marken von Apple Inc. Google Play ist eine Marke von Google LLC. Diese App steht in keiner Verbindung zu Apple oder Google.\n\nEs folgt der vollständige Text der GNU General Public License, Version 3 (englisch).</string>
+    <string name="offer_renewal">Zum Spiegeln brauchst du ein Abo. Verlängert sich automatisch, jederzeit in Google Play kündbar.</string>
+    <string name="price_unknown">Preis laut Google Play</string>
+    <string name="checking_headline">Abo wird bei Google Play geprüft …</string>
+    <string name="unreachable_headline">Google Play ist nicht erreichbar</string>
+    <string name="unreachable_body">Dein Abo lässt sich gerade nicht prüfen. Prüfe die Internetverbindung dieses Fernsehers und versuche es erneut.</string>
+    <string name="overdue_body">Es konnte seit mehr als 3 Tagen nicht bei Google Play bestätigt werden. Verbinde diesen Fernseher mit dem Internet, dann geht das Spiegeln sofort wieder.</string>
+    <string name="msg_product_not_found">Dieses Abo ist bei Google Play gerade nicht verfügbar. Versuche es später noch einmal.</string>
+    <string name="msg_amazon_unreachable">Google Play ist gerade nicht erreichbar. Prüfe die Internetverbindung und versuche es erneut.</string>
+    <string name="msg_nothing_to_restore">Für dieses Google-Konto wurde kein aktives Abo gefunden.</string>
+    <string name="subscription_info">Abo: Du verwaltest und kündigst es in der Google Play-App unter Profil > Zahlungen und Abos > Abos oder auf play.google.com. Kündigst du, läuft das Abo bis zum Ende des bezahlten Zeitraums weiter.</string>
+</resources>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Store build: signed with the upload key, checked before it is handed out.
+# Amazon store build: signed with the upload key, checked before it is handed out.
 #
 #   tools/build_release.sh
 #
@@ -34,7 +34,7 @@ UPLOAD_CERT_SHA256="9b305bbdfdaba06171cdfb7c8082ff14cfac50a9598f42bd4ea621dec7e4
 # Amazon's public key: dropped into ../store/amazon/ from the developer console, taken over
 # into the app's assets here (it is public, it belongs into the repository)
 PEM_SRC="${AIRRELAY_PEM_SRC:-../store/amazon/AppstoreAuthenticationKey.pem}"
-PEM_DST=receiver/src/main/assets/AppstoreAuthenticationKey.pem
+PEM_DST=receiver/src/amazon/assets/AppstoreAuthenticationKey.pem
 if [ -f "$PEM_SRC" ] && ! cmp -s "$PEM_SRC" "$PEM_DST"; then
     mkdir -p "$(dirname "$PEM_DST")"
     cp "$PEM_SRC" "$PEM_DST"
@@ -50,9 +50,9 @@ AIRRELAY_UPLOAD_KEYSTORE_PASSWORD="$(security find-generic-password -s airrelay-
 export AIRRELAY_UPLOAD_KEYSTORE_PASSWORD
 export AIRRELAY_REQUIRE_UPLOAD_KEY=1
 
-./gradlew :receiver:assembleRelease --console=plain
+./gradlew :receiver:assembleAmazonRelease --console=plain
 
-APK=receiver/build/outputs/apk/release/receiver-release.apk
+APK=receiver/build/outputs/apk/amazon/release/receiver-amazon-release.apk
 APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
 
 certs="$("$APKSIGNER" verify --print-certs "$APK")"
