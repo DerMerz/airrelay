@@ -34,6 +34,8 @@ class PlayBillingCoreTest {
         var autoConnect = true
         val launched = ArrayList<String>()
         val acked = ArrayList<String>()
+        var holdAcks = false
+        val heldAcks = ArrayList<(PlayCode) -> Unit>()
         var productQueries = 0
 
         override fun connect(done: (PlayCode) -> Unit) {
@@ -59,7 +61,7 @@ class PlayBillingCoreTest {
 
         override fun acknowledge(token: String, done: (PlayCode) -> Unit) {
             acked += token
-            done(ackCode)
+            if (holdAcks) heldAcks += done else done(ackCode)
         }
     }
 
@@ -270,6 +272,31 @@ class PlayBillingCoreTest {
         assertEquals(listOf("p4", "p4"), port.acked)
         core.requestReceipts()
         assertEquals(listOf("p4", "p4"), port.acked)
+    }
+
+    @Test
+    fun anAcknowledgementInFlightIsNotSentTwice() {
+        port.holdAcks = true
+        port.purchases = listOf(purchase("p6", PlayPurchaseState.PURCHASED, acknowledged = false))
+        core.requestReceipts()
+        core.onPurchasesUpdated(PlayCode.OK, port.purchases)
+        core.requestReceipts()
+        assertEquals(listOf("p6"), port.acked)
+        port.heldAcks.removeAt(0)(PlayCode.OK)
+        core.requestReceipts()
+        assertEquals(listOf("p6"), port.acked)
+    }
+
+    @Test
+    fun anAcknowledgementThatFailsInFlightIsSentAgainLater() {
+        port.holdAcks = true
+        port.purchases = listOf(purchase("p7", PlayPurchaseState.PURCHASED, acknowledged = false))
+        core.requestReceipts()
+        core.requestReceipts()
+        assertEquals(listOf("p7"), port.acked)
+        port.heldAcks.removeAt(0)(PlayCode.NETWORK_ERROR)
+        core.requestReceipts()
+        assertEquals(listOf("p7", "p7"), port.acked)
     }
 
     @Test

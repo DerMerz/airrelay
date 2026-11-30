@@ -77,11 +77,7 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
         val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
         billing.queryProductDetailsAsync(params) { result, answer ->
             val found = answer.productDetailsList.firstOrNull { it.productId == productId }
-            val offers = found?.subscriptionOfferDetails?.map { o ->
-                PlayOffer(o.basePlanId, o.offerId, o.offerToken, o.pricingPhases.pricingPhaseList.map { p ->
-                    PlayPhase(p.formattedPrice, p.priceAmountMicros, p.billingPeriod)
-                })
-            }
+            val offers = found?.let(PlayTranslate::offers)
             Log.i(TAG, "product: ${result.responseCode}, offers ${offers?.map { "${it.basePlanId}/${it.offerId}" }}")
             main.post {
                 if (found != null) {
@@ -95,7 +91,7 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
     override fun queryPurchases(done: (PlayCode, List<PlayPurchase>) -> Unit) {
         val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
         billing.queryPurchasesAsync(params) { result, purchases ->
-            val mapped = purchases.map(::purchase)
+            val mapped = purchases.map(PlayTranslate::purchase)
             Log.i(TAG, "purchases: ${result.responseCode}, ${mapped.map { it.state }}")
             main.post { done(code(result), mapped) }
         }
@@ -118,37 +114,12 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
-        val mapped = purchases.orEmpty().map(::purchase)
+        val mapped = purchases.orEmpty().map(PlayTranslate::purchase)
         Log.i(TAG, "purchase answer: ${result.responseCode}, ${mapped.map { it.state }}")
         main.post { core.onPurchasesUpdated(code(result), mapped) }
     }
 
-    private fun purchase(p: Purchase) = PlayPurchase(
-        token = p.purchaseToken,
-        products = p.products,
-        state = when (p.purchaseState) {
-            Purchase.PurchaseState.PURCHASED -> PlayPurchaseState.PURCHASED
-            Purchase.PurchaseState.PENDING -> PlayPurchaseState.PENDING
-            else -> PlayPurchaseState.UNSPECIFIED
-        },
-        acknowledged = p.isAcknowledged,
-        suspended = p.isSuspended,
-    )
-
-    private fun code(r: BillingResult): PlayCode = when (r.responseCode) {
-        BillingResponseCode.OK -> PlayCode.OK
-        BillingResponseCode.USER_CANCELED -> PlayCode.USER_CANCELED
-        BillingResponseCode.ITEM_ALREADY_OWNED -> PlayCode.ITEM_ALREADY_OWNED
-        BillingResponseCode.ITEM_UNAVAILABLE -> PlayCode.ITEM_UNAVAILABLE
-        BillingResponseCode.NETWORK_ERROR -> PlayCode.NETWORK_ERROR
-        BillingResponseCode.SERVICE_UNAVAILABLE -> PlayCode.SERVICE_UNAVAILABLE
-        BillingResponseCode.BILLING_UNAVAILABLE -> PlayCode.BILLING_UNAVAILABLE
-        BillingResponseCode.SERVICE_DISCONNECTED -> PlayCode.SERVICE_DISCONNECTED
-        BillingResponseCode.FEATURE_NOT_SUPPORTED -> PlayCode.FEATURE_NOT_SUPPORTED
-        BillingResponseCode.DEVELOPER_ERROR -> PlayCode.DEVELOPER_ERROR
-        BillingResponseCode.ERROR -> PlayCode.ERROR
-        else -> PlayCode.OTHER
-    }
+    private fun code(r: BillingResult): PlayCode = PlayTranslate.code(r.responseCode)
 
     private inner class ActivityTracker : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(a: Activity) {
@@ -170,5 +141,41 @@ class PlayStoreClient : StoreClient, PlayPort, PurchasesUpdatedListener {
 
     private companion object {
         const val TAG = "AirRelayPlay"
+    }
+}
+
+/** The library types turned into the plain ones [PlayBillingCore] works with. Pure, so tests can feed it real library objects. */
+internal object PlayTranslate {
+    fun purchase(p: Purchase) = PlayPurchase(
+        token = p.purchaseToken,
+        products = p.products,
+        state = when (p.purchaseState) {
+            Purchase.PurchaseState.PURCHASED -> PlayPurchaseState.PURCHASED
+            Purchase.PurchaseState.PENDING -> PlayPurchaseState.PENDING
+            else -> PlayPurchaseState.UNSPECIFIED
+        },
+        acknowledged = p.isAcknowledged,
+        suspended = p.isSuspended,
+    )
+
+    fun offers(d: ProductDetails): List<PlayOffer>? = d.subscriptionOfferDetails?.map { o ->
+        PlayOffer(o.basePlanId, o.offerId, o.offerToken, o.pricingPhases.pricingPhaseList.map { p ->
+            PlayPhase(p.formattedPrice, p.priceAmountMicros, p.billingPeriod)
+        })
+    }
+
+    fun code(responseCode: Int): PlayCode = when (responseCode) {
+        BillingResponseCode.OK -> PlayCode.OK
+        BillingResponseCode.USER_CANCELED -> PlayCode.USER_CANCELED
+        BillingResponseCode.ITEM_ALREADY_OWNED -> PlayCode.ITEM_ALREADY_OWNED
+        BillingResponseCode.ITEM_UNAVAILABLE -> PlayCode.ITEM_UNAVAILABLE
+        BillingResponseCode.NETWORK_ERROR -> PlayCode.NETWORK_ERROR
+        BillingResponseCode.SERVICE_UNAVAILABLE -> PlayCode.SERVICE_UNAVAILABLE
+        BillingResponseCode.BILLING_UNAVAILABLE -> PlayCode.BILLING_UNAVAILABLE
+        BillingResponseCode.SERVICE_DISCONNECTED -> PlayCode.SERVICE_DISCONNECTED
+        BillingResponseCode.FEATURE_NOT_SUPPORTED -> PlayCode.FEATURE_NOT_SUPPORTED
+        BillingResponseCode.DEVELOPER_ERROR -> PlayCode.DEVELOPER_ERROR
+        BillingResponseCode.ERROR -> PlayCode.ERROR
+        else -> PlayCode.OTHER
     }
 }

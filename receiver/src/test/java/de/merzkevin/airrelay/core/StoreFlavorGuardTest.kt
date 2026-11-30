@@ -101,7 +101,11 @@ class StoreFlavorGuardTest {
                 "purchaseSucceedsUnlocksAndIsAcknowledged", "cancelledPurchaseShowsCancelledAndUnlocksNothing",
                 "failuresMapToTheAmazonResults", "pendingPurchaseIsReportedAndNeverUnlocksOrAcknowledges",
                 "restoreAtStartFindsTheRunningSubscriptionAndAcknowledgesOnlyWhatIsOpen",
-                "offlineEveryRequestFailsSoTheCachedStatusDecides", "productIdIsTheAmazonParentSkuAndBasePlansCoverBothTerms"),
+                "offlineEveryRequestFailsSoTheCachedStatusDecides", "productIdIsTheAmazonParentSkuAndBasePlansCoverBothTerms",
+                "aFailedAcknowledgementIsRetriedAtTheNextStart", "anAcknowledgementInFlightIsNotSentTwice"),
+            "src/testPlay/java/de/merzkevin/airrelay/billing/PlayTranslateTest.kt" to listOf(
+                "aPendingPurchaseStaysPendingAndAnOpenOneStaysUnacknowledged", "aBoughtPurchaseCarriesItsFlagsUnchanged",
+                "basePlansAndTrialOffersAreTranslatedPhaseByPhase", "everyResponseCodeMapsToItsMeaningAndUnknownOnesToOther"),
             "src/testAmazon/java/de/merzkevin/airrelay/billing/AmazonStoreClientTest.kt" to listOf(
                 "successfulPurchaseCarriesTheReceipt", "cancelFailureAndPendingMapAsBefore",
                 "restoreReadsAllPagesAndCancelledReceiptsDoNotUnlock", "aFailedRestoreIsReportedAsFailed"),
