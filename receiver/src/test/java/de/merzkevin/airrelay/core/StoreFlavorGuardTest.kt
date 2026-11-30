@@ -103,10 +103,16 @@ class StoreFlavorGuardTest {
                 "restoreAtStartFindsTheRunningSubscriptionAndAcknowledgesOnlyWhatIsOpen",
                 "offlineEveryRequestFailsSoTheCachedStatusDecides", "productIdIsTheAmazonParentSkuAndBasePlansCoverBothTerms",
                 "aFailedAcknowledgementIsRetriedAtTheNextStart", "anAcknowledgementInFlightIsNotSentTwice",
-                "aConnectionThatNeverAnswersFailsEveryWaitingRequestAtTheTimeout", "aLateSetupAnswerAfterTheTimeoutRunsNothingTwice"),
+                "aConnectionThatNeverAnswersFailsEveryWaitingRequestAtTheTimeout", "aLateSetupAnswerAfterTheTimeoutRunsNothingTwice",
+                "afterATimeoutTheNextRequestConnectsAgain", "aLateSetupAnswerDoesNotFinishTheNextAttempt",
+                "anAnswerInTimeCancelsTheTimeout"),
             "src/testPlay/java/de/merzkevin/airrelay/billing/PlayStoreClientTest.kt" to listOf(
+                "withAResumedActivityThePurchaseOpensPlay",
                 "aPurchaseWithoutAnActivityFailsAtOnceWithoutOpeningPlay", "aLaunchWithoutProductDetailsIsUnavailableWithoutOpeningPlay",
-                "aDisconnectDuringAPurchaseDeliversTheResultAndReconnectsToAcknowledge"),
+                "aDisconnectDuringAPurchaseDeliversTheResultAndReconnectsToAcknowledge",
+                "aSetupThatNeverAnswersIsDroppedForAFreshClient"),
+            "src/test/java/de/merzkevin/airrelay/core/BuildReleaseScriptTest.kt" to listOf(
+                "theStoreBuildScriptRefusesEveryWrongSignature"),
             "src/testPlay/java/de/merzkevin/airrelay/billing/PlayTranslateTest.kt" to listOf(
                 "aPendingPurchaseStaysPendingAndAnOpenOneStaysUnacknowledged", "aBoughtPurchaseCarriesItsFlagsUnchanged",
                 "basePlansAndTrialOffersAreTranslatedPhaseByPhase", "everyResponseCodeMapsToItsMeaningAndUnknownOnesToOther"),

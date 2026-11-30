@@ -88,7 +88,11 @@ Gradle reads your own key from `AIRRELAY_UPLOAD_KEYSTORE`, `AIRRELAY_UPLOAD_KEYS
 or from `local.properties` (`storeFile`, `storePassword`, never check it in). With
 `AIRRELAY_REQUIRE_UPLOAD_KEY=1` the build aborts if the key is missing instead of falling back to
 the debug key. `tools/build_release.sh` is the author's script for the store build and fetches the
-password from the macOS keychain; adapt it for other environments.
+password from the macOS keychain; adapt it for other environments. `tools/build_release.sh play`
+builds the Play APK and bundle with the key from `AIRRELAY_UPLOAD_KEYSTORE`,
+`AIRRELAY_UPLOAD_KEYSTORE_PASSWORD`, `AIRRELAY_UPLOAD_KEY_ALIAS` and `AIRRELAY_UPLOAD_KEY_PASSWORD` and
+refuses a debug or foreign certificate on either file; `tools/test_build_release.sh` checks those
+refusals without Gradle and runs with the unit tests.
 
 Packaging (APK and bundle) of every variant depends on its unit tests. If a test is red, the
 compatibility contract included, nothing is produced.

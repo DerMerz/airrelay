@@ -44,15 +44,20 @@ export JAVA_HOME ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME"
 # SHA-256 of the upload certificate (keytool -list -v, apksigner --print-certs)
 UPLOAD_CERT_SHA256="9b305bbdfdaba06171cdfb7c8082ff14cfac50a9598f42bd4ea621dec7e449c8"
 
+# Listings are read into a variable before grep looks at them: with pipefail, "unzip | grep -q"
+# fails whenever grep stops reading before unzip is done (SIGPIPE), which turned a present file
+# into "missing" and an unwanted file into "absent" (30.11.2026).
 check_native_libs() {
-    local apk="$1" abi
+    local apk="$1" abi listing manifest
+    listing="$(unzip -l "$apk")"
     for abi in armeabi-v7a arm64-v8a; do
-        if ! unzip -l "$apk" | grep -q "lib/$abi/libairrelay_playfair.so"; then
+        if ! grep -q "lib/$abi/libairrelay_playfair.so" <<<"$listing"; then
             echo "FAIL: playfair helper missing for $abi (mirroring would fail at SETUP)" >&2
             exit 1
         fi
     done
-    if "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q 'extractNativeLibs.*=false'; then
+    manifest="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
+    if grep -q 'extractNativeLibs.*=false' <<<"$manifest"; then
         echo "FAIL: extractNativeLibs is false, the helper could not be started" >&2
         exit 1
     fi
@@ -105,6 +110,13 @@ build_play() {
         echo "FAIL: $aab has no valid signature" >&2
         exit 1
     fi
+    # the bundle is what goes to Play: its certificate must be the upload key, not just "not debug"
+    local aabcert
+    aabcert="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$aab" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+    if ! grep -q "sha256 $expected" <<<"$aabcert"; then
+        echo "FAIL: $aab is not signed with the upload key" >&2
+        exit 1
+    fi
 
     check_native_libs "$apk"
 
@@ -148,11 +160,12 @@ if ! grep -q "certificate SHA-256 digest: $UPLOAD_CERT_SHA256" <<<"$certs"; then
     echo "$certs" >&2
     exit 1
 fi
-if unzip -l "$APK" | grep -qi "sdktester"; then
+listing="$(unzip -l "$APK")"
+if grep -qi "sdktester" <<<"$listing"; then
     echo "FAIL: an App Tester file is inside the release APK" >&2
     exit 1
 fi
-if ! unzip -l "$APK" | grep -q "assets/AppstoreAuthenticationKey.pem"; then
+if ! grep -q "assets/AppstoreAuthenticationKey.pem" <<<"$listing"; then
     if [ "${AIRRELAY_ALLOW_MISSING_PEM:-0}" = 1 ]; then
         echo "WARNING: no AppstoreAuthenticationKey.pem in the APK. Test build only, not for the store." >&2
     else
@@ -161,16 +174,7 @@ if ! unzip -l "$APK" | grep -q "assets/AppstoreAuthenticationKey.pem"; then
     fi
 fi
 
-for abi in armeabi-v7a arm64-v8a; do
-    if ! unzip -l "$APK" | grep -q "lib/$abi/libairrelay_playfair.so"; then
-        echo "FAIL: playfair helper missing for $abi (mirroring would fail at SETUP)" >&2
-        exit 1
-    fi
-done
-if "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'extractNativeLibs.*=false'; then
-    echo "FAIL: extractNativeLibs is false, the helper could not be started" >&2
-    exit 1
-fi
+check_native_libs "$APK"
 
 ls -l "$APK"
 echo "OK: signed with the upload key ($UPLOAD_CERT_SHA256)"
