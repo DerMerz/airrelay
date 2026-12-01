@@ -1,7 +1,8 @@
 #!/bin/bash
 # Refusals of tools/build_release.sh (both stores), without Gradle, network or a real key.
 # Every case runs a copy of the script in a throwaway git repository with its own bare origin,
-# so the source checks (clean tree, tag v<versionName>, tag public on origin) are real git.
+# so the source checks (clean tree, tag v<versionName>, tag public) are real git. GitHub is played
+# by that bare origin: a stand-in git sends only the question for github.com/DerMerz/airrelay there.
 # Gradle, apksigner, jarsigner, keytool, aapt2, unzip, ls and the keychain are stand-ins.
 #
 #   tools/test_build_release.sh
@@ -10,7 +11,8 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
 SCRATCH="$(mktemp -d)"
-trap 'rm -rf "$SCRATCH"' EXIT
+# directories a case took the read permission from are given it back first, or rm leaves them behind
+trap 'chmod -R u+rwx "$SCRATCH" 2> /dev/null; rm -rf "$SCRATCH"' EXIT
 
 # git in the throwaway repositories must not see the developer's own configuration or hooks
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
@@ -19,6 +21,7 @@ export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 
 # the real SDK's cmake, for the check of the OpenSSL reuse module (before ANDROID_HOME is stubbed)
+REAL_GIT="$(command -v git)"
 REAL_CMAKE="${AIRRELAY_TEST_CMAKE:-${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/cmake/3.22.1/bin/cmake}"
 
 REPO="$SCRATCH/repo"
@@ -94,6 +97,7 @@ stub() {
 # submodules at their recorded commits. Gradle is a stand-in that only writes down how it was called
 # (outside the repository, so the tree stays clean).
 make_repo() {
+    if [ -e "$REPO" ]; then chmod -R u+rwx "$REPO"; fi
     rm -rf "$REPO" "$ORIGIN" "$SCRATCH/store" "$FAKE/gradle.log" "$FAKE/cxx.log"
     git init -q --bare "$ORIGIN"
     mkdir -p "$REPO/tools" "$REPO/receiver/src/amazon/assets"
@@ -141,6 +145,23 @@ STUB
 setup() {
     rm -rf "$FAKE"
     mkdir -p "$FAKE/bin"
+    # git as it is, except the question for the tags of github.com/DerMerz/airrelay: that one goes to
+    # the bare origin ($FAKE/github names another place), unless git itself, with the environment and
+    # the directory of the caller, rewrites the address (url.<base>.insteadOf): then it goes where git
+    # would send it, so a check that let the developer's config redirect it would be fooled here too.
+    cat > "$FAKE/bin/git" <<STUB
+#!/bin/bash
+github=https://github.com/DerMerz/airrelay.git
+if [ "\${1:-}" = ls-remote ] && [ "\$#" -gt 1 ] && [ "\${!#}" = "\$github" ]; then
+    target="\$("$REAL_GIT" ls-remote --get-url "\$github")"
+    if [ "\$target" = "\$github" ]; then
+        target="\$(cat "$FAKE/github" 2> /dev/null || echo "$ORIGIN")"
+    fi
+    exec "$REAL_GIT" "\${@:1:\$#-1}" "\$target"
+fi
+exec "$REAL_GIT" "\$@"
+STUB
+    chmod +x "$FAKE/bin/git"
     touch "$SCRATCH/upload.jks"
     stub "$FAKE/sdk/build-tools/36.0.0/apksigner" "$1"
     stub "$FAKE/jdk/bin/jarsigner" "${2:-$GOOD_AAB}"
@@ -259,7 +280,7 @@ expect_fail "play: tag of another version refused" play "HEAD is not tagged v0.1
 setup "$GOOD_APK"
 git -C "$REPO" push -q origin :refs/tags/v0.1.5
 # shellcheck disable=SC2046
-expect_fail "play: tag only local, not on origin refused" play "tag v0.1.5 is not on origin" no $(all_keys)
+expect_fail "play: tag only local, not on origin refused" play "tag v0.1.5 is not on https://github.com/DerMerz/airrelay.git" no $(all_keys)
 
 # the tag moved locally after it was pushed: origin still shows the old commit as v0.1.5
 setup "$GOOD_APK"
@@ -267,12 +288,12 @@ echo "// fix" >> "$REPO/receiver/build.gradle.kts"
 git -C "$REPO" commit -q -am "fix after tagging"
 git -C "$REPO" tag -f v0.1.5 > /dev/null
 # shellcheck disable=SC2046
-expect_fail "play: tag on origin at another commit refused" play "tag v0.1.5 is not on origin at HEAD" no $(all_keys)
+expect_fail "play: tag on origin at another commit refused" play "tag v0.1.5 is not on https://github.com/DerMerz/airrelay.git at HEAD" no $(all_keys)
 
 setup "$GOOD_APK"
-git -C "$REPO" remote set-url origin "$SCRATCH/no-such-origin.git"
+echo "$SCRATCH/no-such-github.git" > "$FAKE/github"
 # shellcheck disable=SC2046
-expect_fail "play: unreachable origin refused" play "origin not reachable" no $(all_keys)
+expect_fail "play: unreachable GitHub refused" play "https://github.com/DerMerz/airrelay.git not reachable" no $(all_keys)
 
 # the old switches around the source check are gone
 setup "$GOOD_APK"
@@ -968,6 +989,158 @@ for store in play amazon; do
     # shellcheck disable=SC2086
     expect_ok "$store: .claude/settings.local.json hidden by core.excludesFile allowed, the committed .gitignore names .claude/" \
         "$store" "$call" $keys GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+done
+
+# --- source: unreadable paths, git hooks, the public tag (G1, G2, G3, 01.12.2026) ------------------
+
+# G1: a directory without read permission (0311) is one git cannot list: git status only warns on
+# stderr and reports the tree as clean, rc 0, while the build opens a file in it by its name.
+# shut <directory>: take the read permission away, as in the finding
+shut() { chmod 0311 "$1"; }
+# G2: a hook that leaves a mark; post-index-change runs whenever git writes an index
+HOOKS="$SCRATCH/hooks"
+HOOK_MARK="$SCRATCH/hook-ran"
+mkdir -p "$HOOKS"
+printf '#!/bin/sh\necho "$PWD" >> "%s"\n' "$HOOK_MARK" > "$HOOKS/post-index-change"
+chmod +x "$HOOKS/post-index-change"
+# hooks_everywhere: core.hooksPath in the repository and in UxPlay, the hook in libplist's own hooks
+# directory; set last, the mark removed, so nothing of the test setup leaves one
+hooks_everywhere() {
+    local own
+    git -C "$REPO" config core.hooksPath "$HOOKS"
+    git -C "$REPO/$SUB" config core.hooksPath "$HOOKS"
+    own="$(git -C "$REPO/$SUB2" rev-parse --absolute-git-dir)/hooks"
+    mkdir -p "$own"
+    cp "$HOOKS/post-index-change" "$own/"
+    rm -f "$HOOK_MARK"
+}
+# hook_fires <directory> <tracked file>: plain git status there runs the hook, checked, not assumed
+hook_fires() {
+    rm -f "$HOOK_MARK"
+    touch -t 202001010000 "$1/$2"
+    git -C "$1" status --porcelain > /dev/null
+    if [ ! -s "$HOOK_MARK" ]; then
+        echo "FAIL test setup: git status in $1 does not run the hook, the case proves nothing" >&2
+        failures=$((failures + 1))
+    fi
+}
+GITHUB=https://github.com/DerMerz/airrelay.git
+FORK="$SCRATCH/fork.git"
+# fork_with_tag: a copy of origin that keeps the tag, while origin (GitHub here) loses it
+fork_with_tag() {
+    rm -rf "$FORK"
+    git clone -q --bare "$ORIGIN" "$FORK"
+    git -C "$REPO" push -q origin :refs/tags/v0.1.5
+}
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+    call=":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+    [ "$store" = play ] && call=":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set"
+
+    # G1, the finding itself: a new header in a submodule directory without read permission
+    setup "$GOOD_APK"
+    echo "int evil;" > "$REPO/$SUB/lib/evil.h"
+    shut "$REPO/$SUB/lib"
+    # shellcheck disable=SC2086
+    expect_fail "$store: unreadable directory in a submodule refused" "$store" \
+        "unreadable paths in the tree" no $keys
+
+    setup "$GOOD_APK"
+    echo "class Evil" > "$REPO/receiver/src/amazon/assets/Evil.kt"
+    shut "$REPO/receiver/src/amazon/assets"
+    # shellcheck disable=SC2086
+    expect_fail "$store: unreadable directory in receiver/src refused" "$store" \
+        "unreadable paths in the tree" no $keys
+
+    # Gradle compiles buildSrc on its own; untracked and without any permission but search
+    setup "$GOOD_APK"
+    mkdir -p "$REPO/buildSrc"
+    echo "class Evil" > "$REPO/buildSrc/Evil.kt"
+    chmod 0111 "$REPO/buildSrc"
+    # shellcheck disable=SC2086
+    expect_fail "$store: unreadable untracked directory at the top of the tree refused" "$store" \
+        "unreadable paths in the tree" no $keys
+
+    # G1, the second net: a warning of git stops the build although no path in the tree is unreadable
+    setup "$GOOD_APK"
+    exclude "$REPO" "nothing"
+    chmod 0000 "$(git -C "$REPO" rev-parse --absolute-git-dir)/info/exclude"
+    # shellcheck disable=SC2086
+    expect_fail "$store: unreadable info/exclude of the repository refused" "$store" \
+        "git warned while checking the source" no $keys
+
+    setup "$GOOD_APK"
+    exclude "$REPO/$SUB" "nothing"
+    chmod 0000 "$(git -C "$REPO/$SUB" rev-parse --absolute-git-dir)/info/exclude"
+    # shellcheck disable=SC2086
+    expect_fail "$store: unreadable info/exclude of a submodule refused" "$store" \
+        "git warned while checking the source" no $keys
+
+    # no false alarm: Gradle's own .gradle/ is ignored and never source
+    setup "$GOOD_APK"
+    mkdir -p "$REPO/.gradle/8.14/locked"
+    echo "lock" > "$REPO/.gradle/8.14/locked/file.lock"
+    shut "$REPO/.gradle/8.14/locked"
+    # shellcheck disable=SC2086
+    expect_ok "$store: unreadable directory in the ignored .gradle/ allowed" "$store" "$call" $keys
+
+    # G2: git status, read-tree and update-index of the checks write an index; with core.hooksPath or
+    # a hook in .git/hooks that ran post-index-change, code of the repository, during the check
+    setup "$GOOD_APK"
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+    touch -t 202001010000 "$REPO/receiver/build.gradle.kts" "$REPO/$SUB2/src/plist.c"
+    hooks_everywhere
+    # shellcheck disable=SC2086
+    expect_ok "$store: hooks of the repository and its submodules not run, the build goes on" "$store" "$call" $keys
+    if [ -e "$HOOK_MARK" ]; then
+        echo "FAIL $store: a git hook ran during the checks:" >&2
+        cat "$HOOK_MARK" >&2
+        failures=$((failures + 1))
+    else
+        echo "ok   $store: no git hook ran during the checks"
+    fi
+    hook_fires "$REPO" receiver/build.gradle.kts
+    hook_fires "$REPO/$SUB" README.md
+    hook_fires "$REPO/$SUB2" src/plist.c
+
+    # G3: origin points at a fork that has the tag, GitHub does not
+    setup "$GOOD_APK"
+    fork_with_tag
+    git -C "$REPO" remote set-url origin "$FORK"
+    # shellcheck disable=SC2086
+    expect_fail "$store: tag only on the fork origin points at refused" "$store" \
+        "tag v0.1.5 is not on $GITHUB at HEAD" no $keys
+
+    # origin names GitHub, but url.<fork>.insteadOf in the repository's config sends git to the fork
+    setup "$GOOD_APK"
+    fork_with_tag
+    git -C "$REPO" remote set-url origin "$GITHUB"
+    git -C "$REPO" config "url.$FORK.insteadOf" "$GITHUB"
+    # shellcheck disable=SC2086
+    expect_fail "$store: url.insteadOf in .git/config sending the tag question to a fork refused" "$store" \
+        "tag v0.1.5 is not on $GITHUB at HEAD" no $keys
+
+    # the same through the developer's global config
+    setup "$GOOD_APK"
+    fork_with_tag
+    git -C "$REPO" remote set-url origin "$GITHUB"
+    printf '[url "%s"]\n\tinsteadOf = %s\n' "$FORK" "$GITHUB" > "$GLOBAL_CONFIG"
+    # shellcheck disable=SC2086
+    expect_fail "$store: url.insteadOf in the global config sending the tag question to a fork refused" "$store" \
+        "tag v0.1.5 is not on $GITHUB at HEAD" no $keys GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+
+    # the form of origin does not matter: ssh or https, the tag is on GitHub
+    setup "$GOOD_APK"
+    git -C "$REPO" remote set-url origin git@github.com:DerMerz/airrelay.git
+    # shellcheck disable=SC2086
+    expect_ok "$store: origin in ssh form, tag on GitHub, allowed" "$store" "$call" $keys
+
+    setup "$GOOD_APK"
+    git -C "$REPO" remote set-url origin "$GITHUB"
+    # shellcheck disable=SC2086
+    expect_ok "$store: origin in https form, tag on GitHub, allowed" "$store" "$call" $keys
 done
 
 # measured without effect, pinned so that it stays that way: diff.external and a diff driver's

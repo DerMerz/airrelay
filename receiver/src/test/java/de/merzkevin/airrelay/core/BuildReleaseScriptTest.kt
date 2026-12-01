@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
  * The store build script (tools/build_release.sh play|amazon) refuses a debug or foreign
  * signature, a missing key, an unknown store, an App Tester file or a missing Amazon key in
  * the Amazon APK, and every build that does not come from a clean commit tagged
- * v<versionName> on origin, with every submodule at the commit that tag records, nothing hidden by
+ * v<versionName> on github.com/DerMerz/airrelay (whatever origin points at), nothing unreadable in the
+ * tree, no git hook run during the checks, with every submodule at the commit that tag records, nothing hidden by
  * index flags or ignore rules, and OpenSSL built anew from the tarball with the pinned SHA-256. The
  * certificate it expects is fixed in the script, nothing in the
  * environment replaces it. Its own checks (tools/test_build_release.sh: a throwaway git
@@ -34,7 +35,8 @@ class BuildReleaseScriptTest {
             .redirectErrorStream(true)
             .start()
         val out = p.inputStream.bufferedReader().readText()
-        assertTrue("tools/test_build_release.sh did not finish", p.waitFor(300, TimeUnit.SECONDS))
+        // 204 s on the Mac mini alone with 187 checks (01.12.2026); room for a parallel Gradle test run
+        assertTrue("tools/test_build_release.sh did not finish", p.waitFor(600, TimeUnit.SECONDS))
         assertEquals(out, 0, p.exitValue())
         assertTrue(out, out.contains("all checks passed"))
         assertEquals(out, CHECKS, out.lines().count { it.startsWith("ok   ") })
@@ -146,12 +148,24 @@ class BuildReleaseScriptTest {
                 "amazon: working-tree-encoding attribute in the repository's info/attributes refused",
                 "play: CRLF in a submodule hidden by core.autocrlf refused",
                 "amazon: CRLF in receiver/src hidden by a text eol=crlf attribute refused",
-                "amazon: untracked .claude/settings.local.json allowed, the committed .gitignore names .claude/")) {
+                "amazon: untracked .claude/settings.local.json allowed, the committed .gitignore names .claude/",
+                // G1 to G3: unreadable directories, hooks of the repository, the tag on GitHub itself
+                "play: unreadable directory in a submodule refused",
+                "amazon: unreadable directory in receiver/src refused",
+                "play: unreadable untracked directory at the top of the tree refused",
+                "amazon: unreadable info/exclude of a submodule refused",
+                "play: unreadable directory in the ignored .gradle/ allowed",
+                "play: no git hook ran during the checks", "amazon: no git hook ran during the checks",
+                "play: tag only on the fork origin points at refused",
+                "amazon: url.insteadOf in .git/config sending the tag question to a fork refused",
+                "play: url.insteadOf in the global config sending the tag question to a fork refused",
+                "amazon: origin in ssh form, tag on GitHub, allowed",
+                "play: unreachable GitHub refused")) {
             assertTrue("check '$name' is gone", out.contains("ok   $name"))
         }
     }
 
     private companion object {
-        const val CHECKS = 161
+        const val CHECKS = 187
     }
 }

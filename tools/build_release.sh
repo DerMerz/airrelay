@@ -5,8 +5,9 @@
 #
 # Both stores: the source must be a clean commit (no changed or untracked file, every submodule at
 # its recorded commit, untouched or exactly as the build's own patches leave it) tagged
-# v<versionName>, and that tag must be on origin pointing at the same commit. The GPL source of
-# a store version is exactly that public tag. There is no switch around this check.
+# v<versionName>, and that tag must be on github.com/DerMerz/airrelay pointing at the same commit,
+# whatever origin points at. The GPL source of a store version is exactly that public tag. There is
+# no switch around this check.
 #
 # play: builds the release APK and AAB of the Play flavour. The upload key comes from the
 # environment only (AIRRELAY_UPLOAD_KEYSTORE, AIRRELAY_UPLOAD_KEYSTORE_PASSWORD,
@@ -40,11 +41,45 @@ fi
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 export GIT_NO_REPLACE_OBJECTS=1
+# Hooks are code of the repository, of a submodule or of the developer (core.hooksPath, .git/hooks).
+# git status, read-tree and update-index below write an index and so run post-index-change; a check
+# must not run code that is not part of it. Set through the environment, after the unset above, so it
+# holds for every git call of this script, gitc or not (G2, 01.12.2026, measured with git 2.49: status,
+# read-tree and update-index each ran the hook, with this setting none did).
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
 # core.worktree in .git/config points git at another directory: status then reports that one,
 # clean, while Gradle builds this one (F2).
 if ! top="$(git rev-parse --show-toplevel 2>/dev/null)" || [ "$top" != "$(pwd -P)" ]; then
     echo "FAIL: git checks ${top:-no work tree}, not $(pwd -P) (core.worktree in .git/config); the checks below would look at another directory than the one the build reads" >&2
     echo "next step: git config --unset core.worktree, then build again" >&2
+    exit 1
+fi
+# A directory git cannot read is a directory git cannot check: with 0311 (no read bit) git status
+# and git ls-files only warn on stderr and report the tree as clean, rc 0, while clang and Gradle
+# open a file inside it by its name (G1, 01.12.2026, measured with git 2.49). So before any check,
+# every path the build may read must be readable: all of receiver/src (the submodules included) and
+# the rest of the tree, except .git and the build output the committed .gitignore names (Gradle and
+# CMake write them, nothing there is source). A directory needs read and search permission, a file
+# read permission; symbolic links are left to what they point at. find's own errors count as well.
+# The second net is in gitc below: any warning of git while it checks stops the build.
+unreadable_paths() {
+    local err list rc=0
+    err="$(mktemp)"
+    list="$(find . \( -name .git -o \( \( -name build -o -name .gradle -o -name .cxx -o -name .kotlin \
+        -o -name .idea -o -name .claude -o -name __pycache__ \) ! -path './receiver/src/*' \) \) -prune \
+        -o -print0 2>"$err" \
+        | xargs -0 bash -c 'for f; do [ -L "$f" ] || { [ -r "$f" ] && { [ ! -d "$f" ] || [ -x "$f" ]; }; } || printf "%s\n" "$f"; done' _)" \
+        || rc=$?
+    [ -z "$list" ] || printf '%s\n' "$list"
+    cat "$err"
+    rm -f "$err"
+    [ "$rc" = 0 ] || echo "(find or the check of the paths ended with exit code $rc)"
+}
+unreadable="$(unreadable_paths)"
+if [ -n "$unreadable" ]; then
+    echo "FAIL: unreadable paths in the tree; git cannot see what is inside them, the build can still read files there:" >&2
+    echo "$unreadable" >&2
+    echo "next step: give them back read and search permission (chmod u+rwX <pfad>), then build again; git status then shows what is in them" >&2
     exit 1
 fi
 
@@ -59,7 +94,7 @@ if [ "$STORE" = amazon ] && [ -f "$PEM_SRC" ] && ! cmp -s "$PEM_SRC" "$PEM_DST";
     echo "taken over: $PEM_SRC -> $PEM_DST (commit and tag it, then build again)"
 fi
 
-# The source of a store build: a clean commit, tagged v<versionName>, the tag public on origin.
+# The source of a store build: a clean commit, tagged v<versionName>, the tag public on github.com/DerMerz/airrelay.
 VERSION_NAME="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' receiver/build.gradle.kts)"
 TAG="v$VERSION_NAME"
 if [ -z "$VERSION_NAME" ]; then
@@ -104,9 +139,25 @@ hidden="$(hidden_by_flags .)"
 # (every submodule is compared on its own below, `git submodule status` still prints "+"),
 # status.showUntrackedFiles inside a submodule (overridden here as well). core.excludesFile and
 # .git/info/exclude are handled by the check of ignored files below, filter attributes by their own.
+# Anything git writes to stderr during a check stops the build: its warnings ("could not open
+# directory", "unable to access '.git/info/exclude'") come with exit code 0 and mean that git did not
+# see everything (G1, 01.12.2026). Called in a pipeline or in $(...), exit leaves only that subshell;
+# the failing pipeline then stops the script through set -e and pipefail, so gitc is never used
+# inside a test like [ -n "$(gitc ...)" ], which would swallow the failure.
 gitc() {
+    local err rc=0
+    err="$(mktemp)"
     git -c status.showUntrackedFiles=all -c core.fsmonitor=false -c core.untrackedCache=false \
-        -c core.checkStat=default -c core.trustctime=true -c core.fileMode=true "$@"
+        -c core.checkStat=default -c core.trustctime=true -c core.fileMode=true "$@" 2>"$err" || rc=$?
+    if [ -s "$err" ]; then
+        echo "FAIL: git warned while checking the source (git $*); a warning means git did not see everything the build reads:" >&2
+        cat "$err" >&2
+        rm -f "$err"
+        echo "next step: fix what git names (permissions of a file or directory, a broken setting), then build again" >&2
+        exit 1
+    fi
+    rm -f "$err"
+    return "$rc"
 }
 # Finder's .DS_Store is the one ignored or untracked file allowed in the sources and in a submodule:
 # neither the compilers, CMake's globs nor aapt read it. Only a file with exactly that name passes,
@@ -252,7 +303,8 @@ while read -r _ type recorded path; do
     # applyUxplayPatches applies them (sorted, --unidiff-zero). Built in a separate index, so
     # neither the submodule nor its own index is changed by the check.
     # A .DS_Store from Finder is left out of both sides, nothing else (E2).
-    if [ -n "$(gitc -C "$path" status --porcelain --untracked-files=all | without_ds_store)" ]; then
+    changed="$(gitc -C "$path" status --porcelain --untracked-files=all | without_ds_store)"
+    if [ -n "$changed" ]; then
         expected="$(mktemp -d)"
         export GIT_INDEX_FILE="$expected/index"
         same=no
@@ -264,7 +316,8 @@ while read -r _ type recorded path; do
             done
             gitc -C "$path" update-index -q --refresh || true
             gitc -C "$path" diff --quiet --no-textconv --no-ext-diff || same=no
-            [ -z "$(gitc -C "$path" ls-files --others --exclude-standard | without_ds_store)" ] || same=no
+            extra="$(gitc -C "$path" ls-files --others --exclude-standard | without_ds_store)"
+            [ -z "$extra" ] || same=no
         fi
         unset GIT_INDEX_FILE
         rm -f "$expected/index"
@@ -284,15 +337,23 @@ done < <(git ls-tree -r HEAD)
 head="$(git rev-parse HEAD)"
 tags="$(git tag --points-at HEAD)"
 if ! grep -qxF "$TAG" <<<"$tags"; then
-    echo "FAIL: HEAD is not tagged $TAG (git tag $TAG && git push origin $TAG)" >&2
+    echo "FAIL: HEAD is not tagged $TAG (git tag $TAG && git push https://github.com/DerMerz/airrelay.git $TAG)" >&2
     exit 1
 fi
-if ! remote="$(git ls-remote --tags origin)"; then
-    echo "FAIL: origin not reachable; the tag $TAG must be public before a store build" >&2
+# The tag must be on the public repository itself, whatever origin is called or points at (https or
+# ssh, a fork, a local mirror). Asked from outside the repository and with neither the global nor
+# the system config, so no url.<base>.insteadOf, core.sshCommand or http setting of the repository or
+# of the developer can send the question to another server; GIT_SSL_NO_VERIFY is dropped for it as
+# well. The address is fixed here, never taken from the environment (G3, 01.12.2026).
+PUBLIC_REPO=https://github.com/DerMerz/airrelay.git
+origin_url="$(git remote get-url origin 2>/dev/null || echo "(no origin)")"
+if ! remote="$(cd / && env -u GIT_SSL_NO_VERIFY -u GIT_SSL_CAINFO -u GIT_SSL_CAPATH GIT_CONFIG_GLOBAL=/dev/null \
+    GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 git ls-remote --tags "$PUBLIC_REPO")"; then
+    echo "FAIL: $PUBLIC_REPO not reachable; the tag $TAG must be public before a store build" >&2
     exit 1
 fi
 if ! awk -v h="$head" -v t="refs/tags/$TAG" '$1 == h && ($2 == t || $2 == t "^{}") { f = 1 } END { exit !f }' <<<"$remote"; then
-    echo "FAIL: tag $TAG is not on origin at HEAD $head (git push origin $TAG)" >&2
+    echo "FAIL: tag $TAG is not on $PUBLIC_REPO at HEAD $head (origin is $origin_url; push the tag there: git push $PUBLIC_REPO $TAG)" >&2
     exit 1
 fi
 
