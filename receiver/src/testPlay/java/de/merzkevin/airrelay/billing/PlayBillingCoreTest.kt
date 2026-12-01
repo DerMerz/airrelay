@@ -364,6 +364,16 @@ class PlayBillingCoreTest {
         assertEquals(1, port.connects.size)
     }
 
+    /**
+     * The app waits ten seconds for Play's setup answer, no more: after that the screen says the
+     * store cannot be reached instead of "checking" for as long as the service stays silent.
+     * Written as a number on purpose, so a changed constant cannot carry its test along.
+     */
+    @Test
+    fun theAppWaitsTenSecondsForPlay() {
+        assertEquals(10_000L, PlayBillingCore.CONNECT_TIMEOUT_MS)
+    }
+
     @Test
     fun aConnectionThatNeverAnswersFailsEveryWaitingRequestAtTheTimeout() {
         port.autoConnect = false

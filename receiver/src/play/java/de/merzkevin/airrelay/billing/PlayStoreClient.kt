@@ -170,7 +170,8 @@ class PlayStoreClient internal constructor(
     }
 }
 
-private class BillingLibrary(app: Application, updates: PurchasesUpdatedListener) : PlayLibrary {
+/** The real library. Internal only so PlayBillingLibraryTest can build it against Robolectric. */
+internal class BillingLibrary(app: Application, updates: PurchasesUpdatedListener) : PlayLibrary {
 
     private val billing = BillingClient.newBuilder(app)
         .setListener(updates)

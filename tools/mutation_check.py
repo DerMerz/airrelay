@@ -405,6 +405,27 @@ MUTATIONS = [
      '        if ! unzip -l "$apk" | grep -q "lib/$abi/libairrelay_playfair.so"; then'),
     ("play manifest keeps FULL_SCREEN_INTENT", "receiver/src/play/AndroidManifest.xml",
      '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />\n', ""),
+    # T-AIRRELAY-PLAY upload review (01.12.2026): the ten-second limit and the adapter around the real library
+    ("play: connect limit 600 s instead of 10 s", PLAY + "PlayBillingCore.kt",
+     "const val CONNECT_TIMEOUT_MS = 10_000L", "const val CONNECT_TIMEOUT_MS = 600_000L"),
+    ("play: timeout drops the client but tells nobody (screen stays on checking)", PLAY + "PlayBillingCore.kt",
+     "                finishConnect(PlayCode.SERVICE_UNAVAILABLE)\n", ""),
+    ("play adapter: library throwing on connect leaves the requests waiting", PLAY + "PlayStoreClient.kt",
+     "            main.post { done(PlayCode.BILLING_UNAVAILABLE) }\n", ""),
+    ("play adapter: endConnection throwing stops the fresh client", PLAY + "PlayStoreClient.kt",
+     "        try {\n            library.endConnection()\n        } catch (e: Exception) {\n"
+     "            Log.w(TAG, \"endConnection failed\", e)\n        }\n",
+     "        library.endConnection()\n"),
+    ("play adapter: purchases answered on the library thread", PLAY + "PlayStoreClient.kt",
+     "            main.post { done(code(result), mapped) }", "            done(code(result), mapped)"),
+    ("play adapter: failed purchase query read as ok", PLAY + "PlayStoreClient.kt",
+     "            main.post { done(code(result), mapped) }", "            main.post { done(PlayCode.OK, mapped) }"),
+    ("play library: pending purchases not enabled", PLAY + "PlayStoreClient.kt",
+     "        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans().build())\n", ""),
+    ("play library: no purchase listener", PLAY + "PlayStoreClient.kt",
+     "        .setListener(updates)\n", ""),
+    ("play signing: release without upload key no longer stops", "receiver/build.gradle.kts",
+     "        throw GradleException(\"Play release without the upload key", "        println(\"Play release without the upload key"),
 ]
 
 

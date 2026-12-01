@@ -26,12 +26,15 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
+import kotlin.concurrent.thread
 
 /**
  * The adapter between the library and [PlayBillingCore], driven through a fake library on the
  * real main looper: purchases without an activity or without product details must answer at
  * once without opening Play, a disconnect during a purchase must make the next call reconnect,
- * and a setup that never answers must be dropped for a fresh client.
+ * a setup that never answers must be dropped for a fresh client after ten seconds, a library
+ * that throws must answer as a failure, and purchases answered on a library thread must reach
+ * the logic on the main thread.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -44,20 +47,34 @@ class PlayStoreClientTest {
         var products: List<ProductDetails> = listOf(details(PRODUCT_JSON))
         val launches = ArrayList<String>()
         val acked = ArrayList<String>()
+        var failStart = false
+        var failEnd = false
+        var purchaseAnswer: Pair<BillingResult, List<Purchase>> = result(BillingResponseCode.OK) to emptyList()
+        var answerOnThread = false
+        var worker: Thread? = null
 
         override fun startConnection(setup: (BillingResult) -> Unit, disconnected: () -> Unit) {
+            if (failStart) throw IllegalStateException("library refused to connect")
             setups += setup
             disconnects += disconnected
         }
 
         override fun endConnection() {
             ended = true
+            if (failEnd) throw IllegalStateException("library refused to end")
         }
 
         override fun queryProductDetails(productId: String, done: (BillingResult, List<ProductDetails>) -> Unit) =
             done(result(BillingResponseCode.OK), products)
 
-        override fun queryPurchases(done: (BillingResult, List<Purchase>) -> Unit) = done(result(BillingResponseCode.OK), emptyList())
+        override fun queryPurchases(done: (BillingResult, List<Purchase>) -> Unit) {
+            val (r, list) = purchaseAnswer
+            if (answerOnThread) {
+                worker = thread(name = "billing-library") { done(r, list) }
+            } else {
+                done(r, list)
+            }
+        }
 
         override fun launch(activity: Activity, details: ProductDetails, offerToken: String): BillingResult {
             launches += offerToken
@@ -73,16 +90,28 @@ class PlayStoreClientTest {
     private class Answers : StoreClient.Listener {
         val userData = ArrayList<Boolean>()
         val purchases = ArrayList<Pair<PurchaseResult, ReceiptInfo?>>()
+        val receipts = ArrayList<Pair<Boolean, List<String>>>()
+        val offMain = ArrayList<String>()
+
+        private fun onMain(what: String) {
+            if (Looper.myLooper() != Looper.getMainLooper()) offMain += what
+        }
 
         override fun onUserData(ok: Boolean) {
+            onMain("userData")
             userData += ok
         }
 
         override fun onProducts(ok: Boolean, prices: Map<String, String>, trials: Map<String, String>, unavailable: Set<String>) = Unit
 
-        override fun onReceipts(ok: Boolean, page: List<ReceiptInfo>, hasMore: Boolean) = Unit
+        override fun onReceipts(ok: Boolean, page: List<ReceiptInfo>, hasMore: Boolean) {
+            onMain("receipts")
+            assertTrue("receipts come as one page", !hasMore)
+            receipts += ok to page.map { it.receiptId }
+        }
 
         override fun onPurchase(result: PurchaseResult, receipt: ReceiptInfo?) {
+            onMain("purchase")
             purchases += result to receipt
         }
     }
@@ -95,6 +124,8 @@ class PlayStoreClientTest {
         get() = libraries.last()
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     private fun startConnected() {
         client.start(RuntimeEnvironment.getApplication(), answers)
@@ -166,7 +197,7 @@ class PlayStoreClientTest {
         client.start(RuntimeEnvironment.getApplication(), answers)
         client.requestUserData()
         val first = lib
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PlayBillingCore.CONNECT_TIMEOUT_MS))
+        idleFor(10_000)
         assertEquals(listOf(false), answers.userData)
         assertTrue(first.ended)
         assertEquals(2, libraries.size)
@@ -178,6 +209,85 @@ class PlayStoreClientTest {
         lib.setups.single()(result(BillingResponseCode.OK))
         idle()
         assertEquals(listOf(false, true), answers.userData)
+    }
+
+    /** Ten seconds by the clock, not by the constant: a longer wait would leave the screen on "checking". */
+    @Test
+    fun aSetupThatNeverAnswersFailsEveryWaitingRequestAfterTenSeconds() {
+        client.start(RuntimeEnvironment.getApplication(), answers)
+        resumeActivity()
+        client.requestUserData()
+        client.requestReceipts(reset = true)
+        client.purchase(Skus.YEARLY)
+        idleFor(9_999)
+        assertTrue(answers.userData.isEmpty())
+        assertTrue(answers.receipts.isEmpty())
+        assertTrue(answers.purchases.isEmpty())
+        idleFor(1)
+        assertEquals(listOf(false), answers.userData)
+        assertEquals(listOf(false to emptyList<String>()), answers.receipts)
+        assertEquals(listOf(PurchaseResult.UNKNOWN to null), answers.purchases)
+        assertTrue(lib.launches.isEmpty())
+        assertTrue(answers.offMain.isEmpty())
+    }
+
+    /** startConnection throwing (a broken or missing Play service) is a failed setup, answered at once. */
+    @Test
+    fun aLibraryThatThrowsOnConnectFailsAtOnceAndConnectsAgainLater() {
+        client.start(RuntimeEnvironment.getApplication(), answers)
+        lib.failStart = true
+        client.requestUserData()
+        idle()
+        assertEquals(listOf(false), answers.userData)
+        lib.failStart = false
+        client.requestUserData()
+        lib.setups.single()(result(BillingResponseCode.OK))
+        idle()
+        assertEquals(listOf(false, true), answers.userData)
+        assertEquals(1, libraries.size)
+    }
+
+    /** endConnection throwing on the timeout must not stop the fresh client from being made. */
+    @Test
+    fun anEndConnectionThatThrowsStillStartsAFreshClient() {
+        client.start(RuntimeEnvironment.getApplication(), answers)
+        lib.failEnd = true
+        client.requestUserData()
+        val first = lib
+        idleFor(10_000)
+        assertEquals(listOf(false), answers.userData)
+        assertTrue(first.ended)
+        assertEquals(2, libraries.size)
+        client.requestUserData()
+        lib.setups.single()(result(BillingResponseCode.OK))
+        idle()
+        assertEquals(listOf(false, true), answers.userData)
+    }
+
+    /** Play answers the purchase query on its own thread; the logic only ever runs on the main thread. */
+    @Test
+    fun purchasesAnsweredOnALibraryThreadArriveOnTheMainThreadAsReceipts() {
+        startConnected()
+        lib.purchaseAnswer = result(BillingResponseCode.OK) to listOf(boughtPurchase("t1"))
+        lib.answerOnThread = true
+        client.requestReceipts(reset = true)
+        lib.worker!!.join(5_000)
+        assertTrue("nothing may run before the main thread takes it", answers.receipts.isEmpty())
+        idle()
+        assertEquals(listOf(true to listOf("t1")), answers.receipts)
+        assertTrue(answers.offMain.toString(), answers.offMain.isEmpty())
+        assertEquals(listOf("t1"), lib.acked)
+    }
+
+    /** A failed query is "could not ask", never "nothing bought": Play's code must reach the logic. */
+    @Test
+    fun aFailedPurchaseQueryIsReportedAsFailedEvenWithPurchasesInTheAnswer() {
+        startConnected()
+        lib.purchaseAnswer = result(BillingResponseCode.SERVICE_UNAVAILABLE) to listOf(boughtPurchase("t1"))
+        client.requestReceipts(reset = true)
+        idle()
+        assertEquals(listOf(false to emptyList<String>()), answers.receipts)
+        assertTrue(lib.acked.isEmpty())
     }
 
     private companion object {
