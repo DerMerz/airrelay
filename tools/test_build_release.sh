@@ -557,7 +557,60 @@ echo "int plist = 7;" > "$REPO/$SUB2/src/plist.c"
 quiet "$REPO/$SUB2"
 # shellcheck disable=SC2046
 expect_fail "play: hidden change in the second submodule refused, the refusal names update-index" play \
-    "git -C $SUB2 update-index --no-skip-worktree --no-assume-unchanged <datei>" no $(all_keys)
+    "git -C $SUB2 update-index --no-skip-worktree <datei>" no $(all_keys)
+
+# The step the refusal names really clears the marks. It runs exactly the command lines the
+# refusal printed, with <datei> replaced by the listed file, then asks git: no mark is left and
+# git status shows the change, so the next build stops for a visible change instead. Measured
+# with both marks on one file, the case where a single combined call leaves skip-worktree set.
+follow_step() {
+    local name="$1" dir="$2" file="$3" line
+    local steps="$SCRATCH/steps.txt"
+    grep '^  git -C ' "$SCRATCH/out.txt" | sed "s|<datei>|$file|" > "$steps"
+    if [ ! -s "$steps" ]; then
+        echo "FAIL $name: the refusal printed no command line to run" >&2
+        failures=$((failures + 1))
+        return
+    fi
+    while IFS= read -r line; do
+        # shellcheck disable=SC2086
+        (cd "$REPO" && $line) || true
+    done < "$steps"
+    if [ -n "$(git -C "$dir" ls-files -v -- "$file" | LC_ALL=C grep -E '^([[:lower:]]|S) ')" ]; then
+        echo "FAIL $name: after the named step $file is still marked: $(git -C "$dir" ls-files -v -- "$file")" >&2
+        failures=$((failures + 1))
+        return
+    fi
+    if [ -z "$(git -C "$dir" status --porcelain -- "$file")" ]; then
+        echo "FAIL $name: after the named step git status still shows nothing for $file" >&2
+        failures=$((failures + 1))
+        return
+    fi
+    echo "ok   $name"
+}
+
+setup "$GOOD_APK"
+git -C "$REPO" update-index --skip-worktree receiver/build.gradle.kts
+git -C "$REPO" update-index --assume-unchanged receiver/build.gradle.kts
+echo "// hidden" >> "$REPO/receiver/build.gradle.kts"
+quiet "$REPO"
+# shellcheck disable=SC2046
+expect_fail "play: file with both marks in the repository refused" play \
+    "has files marked skip-worktree or assume-unchanged" no $(all_keys)
+follow_step "play: the step the refusal names clears both marks in the repository" "$REPO" receiver/build.gradle.kts
+# shellcheck disable=SC2046
+expect_fail "play: after the named step the change is visible and stops the build as uncommitted" play \
+    "uncommitted changes" no $(all_keys)
+
+setup "$GOOD_APK"
+git -C "$REPO/$SUB" update-index --skip-worktree README.md
+git -C "$REPO/$SUB" update-index --assume-unchanged README.md
+echo "hidden" >> "$REPO/$SUB/README.md"
+quiet "$REPO/$SUB"
+# shellcheck disable=SC2046
+expect_fail "play: file with both marks in the submodule refused" play \
+    "$SUB has files marked skip-worktree or assume-unchanged" no $(all_keys)
+follow_step "play: the step the refusal names clears both marks in the submodule" "$REPO/$SUB" README.md
 
 setup "$GOOD_APK"
 mkdir -p "$REPO/$SUB2/build"

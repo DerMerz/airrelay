@@ -77,6 +77,10 @@ class BuildReleaseScriptTest {
                 "play: changed file in the submodule hidden by assume-unchanged refused",
                 "amazon: changed file in the submodule hidden by assume-unchanged refused",
                 "play: hidden change in the second submodule refused, the refusal names update-index",
+                // D1: the step the refusal names really clears both marks (one combined call does not)
+                "play: the step the refusal names clears both marks in the repository",
+                "play: the step the refusal names clears both marks in the submodule",
+                "play: after the named step the change is visible and stops the build as uncommitted",
                 // D4: files git ignores, in a submodule and in receiver/src
                 "play: file in UxPlay/lib hidden by the submodule's info/exclude refused",
                 "amazon: file in UxPlay/lib hidden by the submodule's info/exclude refused",
@@ -100,6 +104,6 @@ class BuildReleaseScriptTest {
     }
 
     private companion object {
-        const val CHECKS = 105
+        const val CHECKS = 110
     }
 }

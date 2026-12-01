@@ -59,7 +59,12 @@ hidden_by_flags() {
 refuse_hidden() {
     echo "FAIL: $1 has files marked skip-worktree or assume-unchanged; git status does not show what is changed in them, the build would package it:" >&2
     echo "$2" >&2
-    echo "next step: for each file listed, git -C $1 update-index --no-skip-worktree --no-assume-unchanged <datei>, then build again (git status then shows what is in it)" >&2
+    # Two calls, not one: given both options at once, git update-index clears only the
+    # assume-unchanged mark and leaves skip-worktree set (measured with git 2.49, 01.12.2026).
+    echo "next step: for each file listed, run these two calls, one after the other:" >&2
+    echo "  git -C $1 update-index --no-skip-worktree <datei>" >&2
+    echo "  git -C $1 update-index --no-assume-unchanged <datei>" >&2
+    echo "(not as one call: git update-index --no-skip-worktree --no-assume-unchanged <datei> clears only assume-unchanged), then build again; git status then shows what is in the file" >&2
     exit 1
 }
 hidden="$(hidden_by_flags .)"
