@@ -52,12 +52,27 @@ class BuildReleaseScriptTest {
                 "play: patched file changed beyond its patch refused",
                 "play: untracked file in the submodule refused",
                 "play: untracked file in third_party outside a submodule refused",
-                "play: uninitialised submodule (-) at its commit, only the patched file changed")) {
+                "play: uninitialised submodule (-) at its commit, only the patched file changed",
+                // C2: the submodule's own index, from which the native patch step restores files
+                "play: foreign change staged in the submodule, working tree as patched, refused",
+                "play: patched file taken out of the submodule index (git rm --cached) refused",
+                "amazon: foreign change staged in the submodule, working tree as patched, refused",
+                "play: staged change undone as the refusal says (reset -q), build goes ahead",
+                // C3: every submodule the tag records, not only the patched one
+                "play: only the second submodule, uninitialised (-), at another commit refused",
+                "play: only the second submodule not checked out refused",
+                "play: only a file of the second submodule changed refused",
+                "amazon: only a file of the second submodule changed refused",
+                "play: only the second submodule with a staged change, working tree untouched, refused",
+                "play: both submodules uninitialised (-) at their commits, only the patched file changed",
+                // C4: a refusal names the next step
+                "play: patched submodule differs, the refusal names the native patch step",
+                "play: second submodule changed, the refusal says it has no patches and what to undo")) {
             assertTrue("check '$name' is gone", out.contains("ok   $name"))
         }
     }
 
     private companion object {
-        const val CHECKS = 52
+        const val CHECKS = 75
     }
 }

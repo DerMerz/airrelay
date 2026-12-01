@@ -56,6 +56,23 @@ SUB_OTHER="$(git -C "$SUBSRC" rev-parse HEAD)"
 git -C "$SUBSRC" checkout -q main
 PATCHED_RAOP="int raop = 2;"
 
+# A second submodule without patches of the build (like libplist, oboe or openssl-cmake): the
+# check must hold for every submodule the tag records, not only for the one that is patched. Its
+# path sorts after UxPlay, so a check that stops at or only looks at UxPlay misses it (C3, 01.12.2026).
+SUB2=receiver/src/main/cpp/third_party/libplist
+SUB2SRC="$SCRATCH/libplist-src"
+git init -q -b main "$SUB2SRC"
+mkdir -p "$SUB2SRC/src"
+echo "int plist = 1;" > "$SUB2SRC/src/plist.c"
+git -C "$SUB2SRC" add -A
+git -C "$SUB2SRC" commit -q -m "libplist 1"
+SUB2_RECORDED="$(git -C "$SUB2SRC" rev-parse HEAD)"
+git -C "$SUB2SRC" checkout -q -b later
+echo "int plist = 2;" > "$SUB2SRC/src/plist.c"
+git -C "$SUB2SRC" commit -q -am "libplist 2"
+SUB2_OTHER="$(git -C "$SUB2SRC" rev-parse HEAD)"
+git -C "$SUB2SRC" checkout -q main
+
 stub() {
     local path="$1" output="$2" rc="${3:-0}"
     mkdir -p "$(dirname "$path")"
@@ -63,8 +80,8 @@ stub() {
     chmod +x "$path"
 }
 
-# A clean commit tagged v0.1.5, tag and branch pushed to origin, UxPlay as an initialised
-# submodule at its recorded commit. Gradle is a stand-in that only writes down how it was called
+# A clean commit tagged v0.1.5, tag and branch pushed to origin, UxPlay and libplist as initialised
+# submodules at their recorded commits. Gradle is a stand-in that only writes down how it was called
 # (outside the repository, so the tree stays clean).
 make_repo() {
     rm -rf "$REPO" "$ORIGIN" "$SCRATCH/store" "$FAKE/gradle.log"
@@ -82,6 +99,7 @@ make_repo() {
         "$PATCHED_RAOP" > "$REPO/receiver/src/main/cpp/patches/UxPlay/0001-test.patch"
     git -C "$REPO" init -q
     git -C "$REPO" -c protocol.file.allow=always submodule add -q "$SUBSRC" "$SUB"
+    git -C "$REPO" -c protocol.file.allow=always submodule add -q "$SUB2SRC" "$SUB2"
     git -C "$REPO" add -A
     git -C "$REPO" commit -q -m "release 0.1.5"
     git -C "$REPO" tag v0.1.5
@@ -241,15 +259,17 @@ expect_fail "no switch skips the source check" play "HEAD is not tagged v0.1.5" 
 # git submodule status), and "-" hides a checkout at another commit, so both states are covered.
 
 # the state of the case is what git submodule status shows, checked, not assumed
+# shows <state> [submodule path, default UxPlay]
 shows() {
     local state
-    state="$(git -C "$REPO" submodule status)"
+    state="$(git -C "$REPO" submodule status -- "${2:-$SUB}")"
     if [ "${state:0:1}" != "$1" ]; then
-        echo "FAIL test setup: git submodule status shows '${state:0:1}', expected '$1'" >&2
+        echo "FAIL test setup: git submodule status shows '${state:0:1}' for ${2:-$SUB}, expected '$1'" >&2
         failures=$((failures + 1))
     fi
 }
-uninit() { git -C "$REPO" config --remove-section "submodule.$SUB"; }
+# uninit [submodule path, default UxPlay]
+uninit() { git -C "$REPO" config --remove-section "submodule.${1:-$SUB}"; }
 
 for store in play amazon; do
     keys=""
@@ -299,6 +319,87 @@ for store in play amazon; do
     echo "notes" > "$REPO/receiver/src/main/cpp/third_party/notes.txt"
     # shellcheck disable=SC2086
     expect_fail "$store: untracked file in third_party outside a submodule refused" "$store" "uncommitted changes" no $keys
+
+    # C2: the submodule's own index. The native patch step restores the patched files from it
+    # (git checkout --), so a foreign change staged there ends up in the build although the
+    # working tree is exactly HEAD plus the patches.
+    setup "$GOOD_APK"
+    echo "int raop = 9; /* foreign */" > "$REPO/$SUB/lib/raop.c"
+    git -C "$REPO/$SUB" add lib/raop.c
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: foreign change staged in the submodule, working tree as patched, refused" "$store" \
+        "submodule $SUB has staged changes in its own index" no $keys
+
+    setup "$GOOD_APK"
+    git -C "$REPO/$SUB" rm -q --cached lib/raop.c
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: patched file taken out of the submodule index (git rm --cached) refused" "$store" \
+        "submodule $SUB has staged changes in its own index" no $keys
+
+    setup "$GOOD_APK"
+    uninit
+    echo "int raop = 9; /* foreign */" > "$REPO/$SUB/lib/raop.c"
+    git -C "$REPO/$SUB" add lib/raop.c
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+    shows -
+    # shellcheck disable=SC2086
+    expect_fail "$store: uninitialised submodule (-) with a staged foreign change refused" "$store" \
+        "submodule $SUB has staged changes in its own index" no $keys
+
+    # C4: a refusal of the patched submodule names the way out (the tag can bring a patch the last
+    # native build has not applied yet), a refusal of one without patches says what to undo.
+    setup "$GOOD_APK"
+    echo "int raop = 4;" > "$REPO/$SUB/lib/raop.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: patched submodule differs, the refusal names the native patch step" "$store" \
+        "run the native patch step once (./gradlew :receiver:applyUxplayPatches" no $keys
+
+    # C3: only the second submodule, the one without patches, is off. Every state is refused.
+    setup "$GOOD_APK"
+    git -C "$REPO/$SUB2" checkout -q "$SUB2_OTHER"
+    shows + "$SUB2"
+    # shellcheck disable=SC2086
+    expect_fail "$store: only the second submodule at another commit (+) refused" "$store" \
+        "submodule off its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    uninit "$SUB2"
+    git -C "$REPO/$SUB2" checkout -q "$SUB2_OTHER"
+    shows - "$SUB2"
+    # shellcheck disable=SC2086
+    expect_fail "$store: only the second submodule, uninitialised (-), at another commit refused" "$store" \
+        "submodule $SUB2 is at $SUB2_OTHER, but the tag records $SUB2_RECORDED" no $keys
+
+    setup "$GOOD_APK"
+    git -C "$REPO" submodule deinit -q "$SUB2"
+    # shellcheck disable=SC2086
+    expect_fail "$store: only the second submodule not checked out refused" "$store" \
+        "submodule $SUB2 is not checked out" no $keys
+
+    setup "$GOOD_APK"
+    uninit "$SUB2"
+    echo "int plist = 5;" > "$REPO/$SUB2/src/plist.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: only a file of the second submodule changed refused" "$store" \
+        "submodule $SUB2 differs from its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    uninit "$SUB2"
+    echo "int plist = 5;" > "$REPO/$SUB2/src/plist.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: second submodule changed, the refusal says it has no patches and what to undo" "$store" \
+        "this submodule has no patches of the build, undo the change in $SUB2" no $keys
+
+    setup "$GOOD_APK"
+    uninit "$SUB2"
+    echo "int plist = 5;" > "$REPO/$SUB2/src/plist.c"
+    git -C "$REPO/$SUB2" add src/plist.c
+    echo "int plist = 1;" > "$REPO/$SUB2/src/plist.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: only the second submodule with a staged change, working tree untouched, refused" "$store" \
+        "submodule $SUB2 has staged changes in its own index" no $keys
 done
 
 # Positive controls: untouched, or exactly as the patches leave it, initialised and (as on the
@@ -318,10 +419,41 @@ shows -
 expect_ok "play: uninitialised submodule (-) at its commit, only the patched file changed" play \
     ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
 
+# as on the development machine: every submodule a clone of its own, none registered
+setup "$GOOD_APK"
+uninit
+uninit "$SUB2"
+echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+shows -
+shows - "$SUB2"
+# shellcheck disable=SC2046
+expect_ok "play: both submodules uninitialised (-) at their commits, only the patched file changed" play \
+    ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
+# the way out the staged refusal names (git -C <path> reset -q) leads to a build
+setup "$GOOD_APK"
+uninit
+uninit "$SUB2"
+echo "int raop = 9; /* foreign */" > "$REPO/$SUB/lib/raop.c"
+git -C "$REPO/$SUB" add lib/raop.c
+echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+git -C "$REPO/$SUB" reset -q
+# shellcheck disable=SC2046
+expect_ok "play: staged change undone as the refusal says (reset -q), build goes ahead" play \
+    ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
 setup "$GOOD_APK"
 uninit
 shows -
 expect_ok "amazon: uninitialised submodule (-) at its commit, untouched" amazon \
+    ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+
+setup "$GOOD_APK"
+uninit
+uninit "$SUB2"
+shows -
+shows - "$SUB2"
+expect_ok "amazon: both submodules uninitialised (-) at their commits, untouched" amazon \
     ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
 
 setup "$GOOD_APK"

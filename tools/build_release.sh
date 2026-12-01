@@ -88,6 +88,16 @@ while read -r _ type recorded path; do
         echo "FAIL: submodule $path is at $actual, but the tag records $recorded" >&2
         exit 1
     fi
+    # The submodule's own index must be the recorded commit as well. The native patch step
+    # (applyUxplayPatches) restores the files it patches from that index (git checkout --) before
+    # it applies the patches, so a staged change, or a file taken out with git rm --cached, would
+    # end up in the build while the working tree looks exactly right.
+    if ! git -C "$path" diff --cached --quiet HEAD; then
+        echo "FAIL: submodule $path has staged changes in its own index; the native patch step restores files from that index, so they would end up in the build" >&2
+        git -C "$path" diff --cached --name-status HEAD >&2
+        echo "next step: git -C $path reset -q   (sets the index back to the recorded commit, leaves the files as they are), then build again" >&2
+        exit 1
+    fi
     # Either untouched, or exactly the recorded commit with the build's patches applied the way
     # applyUxplayPatches applies them (sorted, --unidiff-zero). Built in a separate index, so
     # neither the submodule nor its own index is changed by the check.
@@ -111,6 +121,11 @@ while read -r _ type recorded path; do
         if [ "$same" != yes ]; then
             echo "FAIL: submodule $path differs from its recorded commit with the build's patches applied" >&2
             git -C "$path" status --porcelain --untracked-files=all >&2
+            if [ -d "$PWD/receiver/src/main/cpp/patches/$(basename "$path")" ]; then
+                echo "next step: if the tag brings a patch the last native build has not applied yet, run the native patch step once (./gradlew :receiver:applyUxplayPatches, it resets the patched files and applies every patch of the tag) and build again; any other change, undo it in $path" >&2
+            else
+                echo "next step: this submodule has no patches of the build, undo the change in $path (git -C $path status shows it) and build again" >&2
+            fi
             exit 1
         fi
     fi
