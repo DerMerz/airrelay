@@ -287,7 +287,10 @@ for store in play amazon; do
     expect_fail "$store: patched file changed beyond its patch refused" "$store" \
         "differs from its recorded commit with the build's patches applied" no $keys
 
+    # The patched file stays exactly as the patch leaves it, so only the untracked file can make
+    # the check fail; otherwise this case would be refused for the patch, not for the extra file.
     setup "$GOOD_APK"
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
     echo "extra" > "$REPO/$SUB/lib/extra.c"
     # shellcheck disable=SC2086
     expect_fail "$store: untracked file in the submodule refused" "$store" "differs from its recorded commit with the build's patches applied" no $keys
