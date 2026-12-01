@@ -160,12 +160,24 @@ class BuildReleaseScriptTest {
                 "amazon: url.insteadOf in .git/config sending the tag question to a fork refused",
                 "play: url.insteadOf in the global config sending the tag question to a fork refused",
                 "amazon: origin in ssh form, tag on GitHub, allowed",
-                "play: unreachable GitHub refused")) {
+                "play: unreachable GitHub refused",
+                // H1 to H3: fsmonitor outside gitc, the check again before Gradle, filters before the first status, FIFOs
+                "play: core.fsmonitor of a submodule that writes into the tree is never run",
+                "amazon: core.fsmonitor of a submodule that writes into the tree is never run",
+                "play: file changed after the first check refused by the check right before Gradle",
+                "amazon: file changed after the first check refused by the check right before Gradle",
+                "play: submodule file changed after the first check refused by the check right before Gradle",
+                "play: HEAD moved after the tag check refused by the check right before Gradle",
+                "play: clean filter that deletes its own attribute refused before git status runs it",
+                "amazon: clean filter that deletes its own attribute refused before git status runs it",
+                "play: clean filter in a submodule that deletes its own attribute refused before git status runs it",
+                "play: FIFO in receiver/src refused", "amazon: FIFO in receiver/src refused",
+                "play: FIFO in a submodule refused")) {
             assertTrue("check '$name' is gone", out.contains("ok   $name"))
         }
     }
 
     private companion object {
-        const val CHECKS = 187
+        const val CHECKS = 199
     }
 }

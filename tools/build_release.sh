@@ -46,7 +46,16 @@ export GIT_NO_REPLACE_OBJECTS=1
 # must not run code that is not part of it. Set through the environment, after the unset above, so it
 # holds for every git call of this script, gitc or not (G2, 01.12.2026, measured with git 2.49: status,
 # read-tree and update-index each ran the hook, with this setting none did).
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
+# core.fsmonitor is code of the same kind: a program named there (in the repository, a submodule or
+# ~/.gitconfig) runs on git ls-files -v, git apply --cached and every status, and could change a file
+# after it was checked. gitc sets it to false as well, this covers the git calls outside gitc too
+# (H1, 01.12.2026, measured with git 2.49: ls-files -v in a submodule ran it, with this setting not).
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
+    GIT_CONFIG_KEY_1=core.fsmonitor GIT_CONFIG_VALUE_1=false
+# Clean and smudge filters are not switched off the same way: their names are free, and
+# core.attributesFile=/dev/null would only hide that one file from the filter check while
+# .git/info/attributes stays in force. Instead every attribute is read (check-attr, no filter runs)
+# before the first git status, and a filter attribute stops the build (H2, check_source).
 # core.worktree in .git/config points git at another directory: status then reports that one,
 # clean, while Gradle builds this one (F2).
 if ! top="$(git rev-parse --show-toplevel 2>/dev/null)" || [ "$top" != "$(pwd -P)" ]; then
@@ -75,13 +84,29 @@ unreadable_paths() {
     rm -f "$err"
     [ "$rc" = 0 ] || echo "(find or the check of the paths ended with exit code $rc)"
 }
-unreadable="$(unreadable_paths)"
-if [ -n "$unreadable" ]; then
-    echo "FAIL: unreadable paths in the tree; git cannot see what is inside them, the build can still read files there:" >&2
-    echo "$unreadable" >&2
-    echo "next step: give them back read and search permission (chmod u+rwX <pfad>), then build again; git status then shows what is in them" >&2
-    exit 1
-fi
+# A FIFO, socket or device file is not listed by git status at all, while the build opens it by its
+# name and reads whatever a running process writes into it. None belongs into receiver/src (the
+# submodules are inside it), so any of them stops the build (H3, 01.12.2026). Left out is only the
+# .git of a submodule, like above: git keeps its own sockets there (fsmonitor--daemon.ipc), the build
+# reads nothing in it.
+check_readable() {
+    local unreadable special
+    unreadable="$(unreadable_paths)"
+    if [ -n "$unreadable" ]; then
+        echo "FAIL: unreadable paths in the tree; git cannot see what is inside them, the build can still read files there:" >&2
+        echo "$unreadable" >&2
+        echo "next step: give them back read and search permission (chmod u+rwX <pfad>), then build again; git status then shows what is in them" >&2
+        exit 1
+    fi
+    special="$(find receiver/src -name .git -prune -o ! -type f ! -type d ! -type l -print 2>&1 || echo "(find ended with exit code $?)")"
+    if [ -n "$special" ]; then
+        echo "FAIL: special files (FIFO, socket or device) in receiver/src; git status does not list them, the build would read whatever is written into them:" >&2
+        echo "$special" >&2
+        echo "next step: remove them (rm <pfad>), then build again" >&2
+        exit 1
+    fi
+}
+check_readable
 
 # Amazon's public key: dropped into ../store/amazon/ from the developer console, taken over
 # into the app's assets here (it is public, it belongs into the repository). Before the source
@@ -119,8 +144,6 @@ refuse_hidden() {
     echo "(not as one call: git update-index --no-skip-worktree --no-assume-unchanged <datei> clears only assume-unchanged), then build again; git status then shows what is in the file" >&2
     exit 1
 }
-hidden="$(hidden_by_flags .)"
-[ -z "$hidden" ] || refuse_hidden . "$hidden"
 # Every git status, diff and ls-files of these checks runs through gitc: settings of the repository,
 # of a submodule or of the developer (~/.gitconfig) that make git report a changed tree as clean are
 # set back to git's own defaults for the check (E1, 01.12.2026, each one measured with git 2.49):
@@ -164,35 +187,6 @@ gitc() {
 # not a directory of that name (git lists the files in it, or the directory with a trailing slash)
 # and not a name that merely starts with it (.DS_Store_x.kt). The anchor $ is what decides (E2).
 without_ds_store() { LC_ALL=C grep -vE '(^|/)\.DS_Store$' || true; }
-# Submodules are left out here and checked below, one rule for every state they can be in.
-dirty="$(gitc status --porcelain --untracked-files=all --ignore-submodules=all -- .)"
-if [ -n "$dirty" ]; then
-    echo "FAIL: uncommitted changes; a store build comes from a clean, tagged commit" >&2
-    echo "$dirty" >&2
-    exit 1
-fi
-# An ignored file in the sources is compiled or packaged like a tracked one (Gradle and CMake read
-# the directories, not git), so one hidden through .git/info/exclude would ship unseen. Only
-# Finder's .DS_Store is allowed: .gitignore names it, and neither the compilers nor aapt read it.
-ignored_src="$(gitc status --porcelain --ignored=matching --untracked-files=all --ignore-submodules=all -- receiver/src \
-    | { grep '^!! ' || true; } | cut -c4- | without_ds_store)"
-if [ -n "$ignored_src" ]; then
-    echo "FAIL: ignored files in receiver/src; the build would compile or package them although git does not show them:" >&2
-    echo "$ignored_src" >&2
-    echo "next step: move them out of receiver/src (or commit them if they belong to the app), and check .git/info/exclude, then build again" >&2
-    exit 1
-fi
-# Outside receiver/src only the committed .gitignore files may hide an untracked file (build output,
-# .gradle, local.properties). .git/info/exclude and core.excludesFile belong to one machine and not to
-# the tag, and a file they hide is not shown by git status at all; Gradle still reads some of them
-# (buildSrc/, gradle.properties). ls-files with only --exclude-per-directory reads neither (E1).
-local_only="$(gitc ls-files --others --exclude-per-directory=.gitignore)"
-if [ -n "$local_only" ]; then
-    echo "FAIL: untracked files hidden only by .git/info/exclude or core.excludesFile; git status does not show them, the build may read them:" >&2
-    echo "$local_only" >&2
-    echo "next step: remove them (or commit them, or name them in the committed .gitignore if they are build output), then build again" >&2
-    exit 1
-fi
 # A clean filter (attribute filter=<name> from .gitattributes, .git/info/attributes or
 # core.attributesFile) decides what git compares: one that prints the committed text makes git diff
 # report an edited file as unchanged, while the build reads the edited file. Neither this repository
@@ -225,115 +219,166 @@ refuse_eol() {
     echo "next step: check core.autocrlf, core.eol and .git/info/attributes in $1, restore each file listed from the index (git -C $1 checkout -- <datei>), then build again" >&2
     exit 1
 }
-with_filter="$(filtered .)"
-[ -z "$with_filter" ] || refuse_filtered . "$with_filter"
-eol="$(eol_changed .)"
-[ -z "$eol" ] || refuse_eol . "$eol"
-# The native sources (UxPlay and the rest of receiver/src/main/cpp/third_party) are submodules,
-# and the GPL source of a store version is the tag: each one must be checked out at exactly the
-# commit the tag records.
-# "+" (initialised, at another commit) and "U" (conflict) in `git submodule status` stop the build.
-# "-" (never initialised in .git/config) is allowed: on the development machine every submodule is
-# a clone of its own that was never registered, and for those "-" prints the recorded commit, not
-# the one checked out, so it proves nothing either way (a checkout at another commit also shows
-# "-", tested 01.12.2026). What decides is the direct comparison after it, which holds in every
-# state: the directory is a checkout of its own, its HEAD is the recorded commit, and its files are
-# either untouched or exactly what the build's own patches make of them before every native build
-# (receiver/src/main/cpp/patches/<name>/*.patch, task applyUxplayPatches).
-if ! substatus="$(git submodule status)"; then
-    echo "FAIL: git submodule status failed; the submodules cannot be checked" >&2
-    exit 1
-fi
-if off="$(grep -E '^[+U]' <<<"$substatus")"; then
-    echo "FAIL: submodule off its recorded commit (git submodule update):" >&2
-    echo "$off" >&2
-    exit 1
-fi
-while read -r _ type recorded path; do
-    [ "$type" = commit ] || continue
-    # without a .git of its own, git -C would answer for this repository instead
-    if [ ! -e "$path/.git" ] || [ -n "$(git -C "$path" rev-parse --show-prefix 2>/dev/null || echo none)" ]; then
-        echo "FAIL: submodule $path is not checked out (git submodule update --init)" >&2
+# All checks of the source, in one function: they run once before the tag check and again right
+# before Gradle, so a file changed after the first round (by a program git or anything else ran in
+# the meantime) is still found before the build reads it (H1, 01.12.2026).
+check_source() {
+    # local: called from inside build_play as well, whose own variables (expected) must stay as they are
+    local hidden with_filter eol type recorded path dirty ignored_src local_only substatus off sub_top \
+        actual ignored changed expected same patch extra
+    hidden="$(hidden_by_flags .)"
+    [ -z "$hidden" ] || refuse_hidden . "$hidden"
+    # The attributes come first, for this repository and every submodule, before any git status:
+    # status runs the clean filter an attribute names, and a filter that prints the committed text
+    # and deletes its own attribute line leaves nothing for a check after it to find. check-attr
+    # and ls-files --eol run no filter (H2, 01.12.2026, measured with git 2.49). The submodules are
+    # checked out, at their recorded commit and their own work tree, before their attributes count.
+    with_filter="$(filtered .)"
+    [ -z "$with_filter" ] || refuse_filtered . "$with_filter"
+    eol="$(eol_changed .)"
+    [ -z "$eol" ] || refuse_eol . "$eol"
+    # The native sources (UxPlay and the rest of receiver/src/main/cpp/third_party) are submodules,
+    # and the GPL source of a store version is the tag: each one must be checked out at exactly the
+    # commit the tag records.
+    # "+" (initialised, at another commit) and "U" (conflict) in `git submodule status` stop the build.
+    # "-" (never initialised in .git/config) is allowed: on the development machine every submodule is
+    # a clone of its own that was never registered, and for those "-" prints the recorded commit, not
+    # the one checked out, so it proves nothing either way (a checkout at another commit also shows
+    # "-", tested 01.12.2026). What decides is the direct comparison after it, which holds in every
+    # state: the directory is a checkout of its own, its HEAD is the recorded commit, and its files are
+    # either untouched or exactly what the build's own patches make of them before every native build
+    # (receiver/src/main/cpp/patches/<name>/*.patch, task applyUxplayPatches).
+    # git submodule status compares only the commit each submodule is at (diff-files with
+    # --ignore-submodules=dirty), it runs no status inside a submodule and so none of its filters
+    # (measured with git 2.49, 01.12.2026), which is why it may come before their attributes.
+    if ! substatus="$(git submodule status)"; then
+        echo "FAIL: git submodule status failed; the submodules cannot be checked" >&2
         exit 1
     fi
-    # core.worktree in the submodule's git config points git at another directory: status and diff
-    # then report a clean copy while the native build reads $path, and --show-prefix above stays
-    # empty. A submodule whose .git is a file has core.worktree set by git itself, to $path (F2).
-    sub_top="$(git -C "$path" rev-parse --show-toplevel)"
-    if [ "$sub_top" != "$(cd "$path" && pwd -P)" ]; then
-        echo "FAIL: git checks $sub_top for submodule $path (core.worktree in its git config); the checks would look at another directory than the one the native build reads" >&2
-        echo "next step: set core.worktree in the git config of $path back to that directory (git -C $path config core.worktree \"\$(cd $path && pwd -P)\"), then build again" >&2
+    if off="$(grep -E '^[+U]' <<<"$substatus")"; then
+        echo "FAIL: submodule off its recorded commit (git submodule update):" >&2
+        echo "$off" >&2
         exit 1
     fi
-    actual="$(git -C "$path" rev-parse HEAD)"
-    if [ "$actual" != "$recorded" ]; then
-        echo "FAIL: submodule $path is at $actual, but the tag records $recorded" >&2
-        exit 1
-    fi
-    hidden="$(hidden_by_flags "$path")"
-    [ -z "$hidden" ] || refuse_hidden "$path" "$hidden"
-    with_filter="$(filtered "$path")"
-    [ -z "$with_filter" ] || refuse_filtered "$path" "$with_filter"
-    eol="$(eol_changed "$path")"
-    [ -z "$eol" ] || refuse_eol "$path" "$eol"
-    # An ignored file (.gitignore of the submodule, its info/exclude, the global excludes) is read
-    # by the native build like any other: CMakeLists.txt globs UxPlay/lib/*.c and *.h, and an
-    # #include finds a header there first. Neither the patches nor the build create files inside a
-    # submodule (the patches change existing files only, the build writes to receiver/.cxx and
-    # receiver/build), so the only exception is Finder's .DS_Store (D4, E2, 01.12.2026).
-    ignored="$(gitc -C "$path" status --porcelain --ignored=matching --untracked-files=all \
-        | { grep '^!! ' || true; } | cut -c4- | without_ds_store)"
-    if [ -n "$ignored" ]; then
-        echo "FAIL: submodule $path has ignored files; the native build reads them although git does not show them:" >&2
-        echo "$ignored" >&2
-        echo "next step: remove them from $path (and the line in its .git/info/exclude that hides them), then build again" >&2
-        exit 1
-    fi
-    # The submodule's own index must be the recorded commit as well. The native patch step
-    # (applyUxplayPatches) restores the files it patches from that index (git checkout --) before
-    # it applies the patches, so a staged change, or a file taken out with git rm --cached, would
-    # end up in the build while the working tree looks exactly right.
-    if ! gitc -C "$path" diff --cached --quiet --no-textconv --no-ext-diff HEAD; then
-        echo "FAIL: submodule $path has staged changes in its own index; the native patch step restores files from that index, so they would end up in the build" >&2
-        gitc -C "$path" diff --cached --name-status --no-textconv --no-ext-diff HEAD >&2
-        echo "next step: git -C $path reset -q   (sets the index back to the recorded commit, leaves the files as they are), then build again" >&2
-        exit 1
-    fi
-    # Either untouched, or exactly the recorded commit with the build's patches applied the way
-    # applyUxplayPatches applies them (sorted, --unidiff-zero). Built in a separate index, so
-    # neither the submodule nor its own index is changed by the check.
-    # A .DS_Store from Finder is left out of both sides, nothing else (E2).
-    changed="$(gitc -C "$path" status --porcelain --untracked-files=all | without_ds_store)"
-    if [ -n "$changed" ]; then
-        expected="$(mktemp -d)"
-        export GIT_INDEX_FILE="$expected/index"
-        same=no
-        if git -C "$path" read-tree HEAD; then
-            same=yes
-            for patch in "$PWD/receiver/src/main/cpp/patches/$(basename "$path")"/*.patch; do
-                [ -f "$patch" ] || continue
-                git -C "$path" apply --cached --unidiff-zero "$patch" || same=no
-            done
-            gitc -C "$path" update-index -q --refresh || true
-            gitc -C "$path" diff --quiet --no-textconv --no-ext-diff || same=no
-            extra="$(gitc -C "$path" ls-files --others --exclude-standard | without_ds_store)"
-            [ -z "$extra" ] || same=no
-        fi
-        unset GIT_INDEX_FILE
-        rm -f "$expected/index"
-        rmdir "$expected"
-        if [ "$same" != yes ]; then
-            echo "FAIL: submodule $path differs from its recorded commit with the build's patches applied" >&2
-            gitc -C "$path" status --porcelain --untracked-files=all >&2
-            if [ -d "$PWD/receiver/src/main/cpp/patches/$(basename "$path")" ]; then
-                echo "next step: if the tag brings a patch the last native build has not applied yet, run the native patch step once (./gradlew :receiver:applyUxplayPatches, it resets the patched files and applies every patch of the tag) and build again; any other change, undo it in $path" >&2
-            else
-                echo "next step: this submodule has no patches of the build, undo the change in $path (git -C $path status shows it) and build again" >&2
-            fi
+    while read -r _ type recorded path; do
+        [ "$type" = commit ] || continue
+        # without a .git of its own, git -C would answer for this repository instead
+        if [ ! -e "$path/.git" ] || [ -n "$(git -C "$path" rev-parse --show-prefix 2>/dev/null || echo none)" ]; then
+            echo "FAIL: submodule $path is not checked out (git submodule update --init)" >&2
             exit 1
         fi
+        # core.worktree in the submodule's git config points git at another directory: status and diff
+        # then report a clean copy while the native build reads $path, and --show-prefix above stays
+        # empty. A submodule whose .git is a file has core.worktree set by git itself, to $path (F2).
+        sub_top="$(git -C "$path" rev-parse --show-toplevel)"
+        if [ "$sub_top" != "$(cd "$path" && pwd -P)" ]; then
+            echo "FAIL: git checks $sub_top for submodule $path (core.worktree in its git config); the checks would look at another directory than the one the native build reads" >&2
+            echo "next step: set core.worktree in the git config of $path back to that directory (git -C $path config core.worktree \"\$(cd $path && pwd -P)\"), then build again" >&2
+            exit 1
+        fi
+        actual="$(git -C "$path" rev-parse HEAD)"
+        if [ "$actual" != "$recorded" ]; then
+            echo "FAIL: submodule $path is at $actual, but the tag records $recorded" >&2
+            exit 1
+        fi
+        hidden="$(hidden_by_flags "$path")"
+        [ -z "$hidden" ] || refuse_hidden "$path" "$hidden"
+        with_filter="$(filtered "$path")"
+        [ -z "$with_filter" ] || refuse_filtered "$path" "$with_filter"
+        eol="$(eol_changed "$path")"
+        [ -z "$eol" ] || refuse_eol "$path" "$eol"
+    done < <(git ls-tree -r HEAD)
+    # Submodules are left out here and checked below, one rule for every state they can be in.
+    dirty="$(gitc status --porcelain --untracked-files=all --ignore-submodules=all -- .)"
+    if [ -n "$dirty" ]; then
+        echo "FAIL: uncommitted changes; a store build comes from a clean, tagged commit" >&2
+        echo "$dirty" >&2
+        exit 1
     fi
-done < <(git ls-tree -r HEAD)
+    # An ignored file in the sources is compiled or packaged like a tracked one (Gradle and CMake read
+    # the directories, not git), so one hidden through .git/info/exclude would ship unseen. Only
+    # Finder's .DS_Store is allowed: .gitignore names it, and neither the compilers nor aapt read it.
+    ignored_src="$(gitc status --porcelain --ignored=matching --untracked-files=all --ignore-submodules=all -- receiver/src \
+        | { grep '^!! ' || true; } | cut -c4- | without_ds_store)"
+    if [ -n "$ignored_src" ]; then
+        echo "FAIL: ignored files in receiver/src; the build would compile or package them although git does not show them:" >&2
+        echo "$ignored_src" >&2
+        echo "next step: move them out of receiver/src (or commit them if they belong to the app), and check .git/info/exclude, then build again" >&2
+        exit 1
+    fi
+    # Outside receiver/src only the committed .gitignore files may hide an untracked file (build output,
+    # .gradle, local.properties). .git/info/exclude and core.excludesFile belong to one machine and not to
+    # the tag, and a file they hide is not shown by git status at all; Gradle still reads some of them
+    # (buildSrc/, gradle.properties). ls-files with only --exclude-per-directory reads neither (E1).
+    local_only="$(gitc ls-files --others --exclude-per-directory=.gitignore)"
+    if [ -n "$local_only" ]; then
+        echo "FAIL: untracked files hidden only by .git/info/exclude or core.excludesFile; git status does not show them, the build may read them:" >&2
+        echo "$local_only" >&2
+        echo "next step: remove them (or commit them, or name them in the committed .gitignore if they are build output), then build again" >&2
+        exit 1
+    fi
+    while read -r _ type recorded path; do
+        [ "$type" = commit ] || continue
+        # An ignored file (.gitignore of the submodule, its info/exclude, the global excludes) is read
+        # by the native build like any other: CMakeLists.txt globs UxPlay/lib/*.c and *.h, and an
+        # #include finds a header there first. Neither the patches nor the build create files inside a
+        # submodule (the patches change existing files only, the build writes to receiver/.cxx and
+        # receiver/build), so the only exception is Finder's .DS_Store (D4, E2, 01.12.2026).
+        ignored="$(gitc -C "$path" status --porcelain --ignored=matching --untracked-files=all \
+            | { grep '^!! ' || true; } | cut -c4- | without_ds_store)"
+        if [ -n "$ignored" ]; then
+            echo "FAIL: submodule $path has ignored files; the native build reads them although git does not show them:" >&2
+            echo "$ignored" >&2
+            echo "next step: remove them from $path (and the line in its .git/info/exclude that hides them), then build again" >&2
+            exit 1
+        fi
+        # The submodule's own index must be the recorded commit as well. The native patch step
+        # (applyUxplayPatches) restores the files it patches from that index (git checkout --) before
+        # it applies the patches, so a staged change, or a file taken out with git rm --cached, would
+        # end up in the build while the working tree looks exactly right.
+        if ! gitc -C "$path" diff --cached --quiet --no-textconv --no-ext-diff HEAD; then
+            echo "FAIL: submodule $path has staged changes in its own index; the native patch step restores files from that index, so they would end up in the build" >&2
+            gitc -C "$path" diff --cached --name-status --no-textconv --no-ext-diff HEAD >&2
+            echo "next step: git -C $path reset -q   (sets the index back to the recorded commit, leaves the files as they are), then build again" >&2
+            exit 1
+        fi
+        # Either untouched, or exactly the recorded commit with the build's patches applied the way
+        # applyUxplayPatches applies them (sorted, --unidiff-zero). Built in a separate index, so
+        # neither the submodule nor its own index is changed by the check.
+        # A .DS_Store from Finder is left out of both sides, nothing else (E2).
+        changed="$(gitc -C "$path" status --porcelain --untracked-files=all | without_ds_store)"
+        if [ -n "$changed" ]; then
+            expected="$(mktemp -d)"
+            export GIT_INDEX_FILE="$expected/index"
+            same=no
+            if git -C "$path" read-tree HEAD; then
+                same=yes
+                for patch in "$PWD/receiver/src/main/cpp/patches/$(basename "$path")"/*.patch; do
+                    [ -f "$patch" ] || continue
+                    git -C "$path" apply --cached --unidiff-zero "$patch" || same=no
+                done
+                gitc -C "$path" update-index -q --refresh || true
+                gitc -C "$path" diff --quiet --no-textconv --no-ext-diff || same=no
+                extra="$(gitc -C "$path" ls-files --others --exclude-standard | without_ds_store)"
+                [ -z "$extra" ] || same=no
+            fi
+            unset GIT_INDEX_FILE
+            rm -f "$expected/index"
+            rmdir "$expected"
+            if [ "$same" != yes ]; then
+                echo "FAIL: submodule $path differs from its recorded commit with the build's patches applied" >&2
+                gitc -C "$path" status --porcelain --untracked-files=all >&2
+                if [ -d "$PWD/receiver/src/main/cpp/patches/$(basename "$path")" ]; then
+                    echo "next step: if the tag brings a patch the last native build has not applied yet, run the native patch step once (./gradlew :receiver:applyUxplayPatches, it resets the patched files and applies every patch of the tag) and build again; any other change, undo it in $path" >&2
+                else
+                    echo "next step: this submodule has no patches of the build, undo the change in $path (git -C $path status shows it) and build again" >&2
+                fi
+                exit 1
+            fi
+        fi
+    done < <(git ls-tree -r HEAD)
+}
+check_source
 head="$(git rev-parse HEAD)"
 tags="$(git tag --points-at HEAD)"
 if ! grep -qxF "$TAG" <<<"$tags"; then
@@ -369,6 +414,23 @@ if ! [[ "$OPENSSL_PIN" =~ ^[0-9a-f]{64}$ ]]; then
     exit 1
 fi
 rm -rf receiver/.cxx receiver/build/intermediates/cxx
+
+# Gradle reads the tree some time after it was checked: the tag check talks to GitHub, and anything
+# git or another program ran in between can have changed a file (A1d: an fsmonitor of a submodule
+# wrote into receiver/build.gradle.kts after the repository was found clean). So the whole check of
+# the source runs once more, directly before each Gradle call, and HEAD must still be the commit the
+# tag check saw (H1, 01.12.2026).
+check_again() {
+    echo "checking the source again right before Gradle"
+    check_readable
+    check_source
+    local now
+    now="$(git rev-parse HEAD)"
+    if [ "$now" != "$head" ]; then
+        echo "FAIL: HEAD moved from $head to $now while the build was checking; the tag check no longer holds" >&2
+        exit 1
+    fi
+}
 
 check_openssl_tarballs() {
     local abi tarballs tarball actual
@@ -437,6 +499,7 @@ build_play() {
     local apk=receiver/build/outputs/apk/play/release/receiver-play-release.apk
     local aab=receiver/build/outputs/bundle/playRelease/receiver-play-release.aab
 
+    check_again
     "$gradlew" :receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain
 
     local certs
@@ -495,6 +558,7 @@ fi
 export AIRRELAY_UPLOAD_KEYSTORE_PASSWORD
 export AIRRELAY_REQUIRE_UPLOAD_KEY=1
 
+check_again
 ./gradlew :receiver:assembleAmazonRelease --console=plain
 
 APK=receiver/build/outputs/apk/amazon/release/receiver-amazon-release.apk

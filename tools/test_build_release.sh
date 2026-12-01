@@ -153,6 +153,8 @@ setup() {
 #!/bin/bash
 github=https://github.com/DerMerz/airrelay.git
 if [ "\${1:-}" = ls-remote ] && [ "\$#" -gt 1 ] && [ "\${!#}" = "\$github" ]; then
+    # \$FAKE/on-ls-remote: something that happens while the build asks GitHub (H1, 01.12.2026)
+    [ ! -x "$FAKE/on-ls-remote" ] || "$FAKE/on-ls-remote"
     target="\$("$REAL_GIT" ls-remote --get-url "\$github")"
     if [ "\$target" = "\$github" ]; then
         target="\$(cat "$FAKE/github" 2> /dev/null || echo "$ORIGIN")"
@@ -1395,6 +1397,125 @@ fi
 
 setup "$GOOD_APK"
 expect_ok "amazon: everything in order" amazon ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+
+# --- source: changed after the check, filters before the first status, special files (H1, H2, H3, 01.12.2026)
+
+# H1, the finding A1d: core.fsmonitor in a submodule names a program that writes into a file of the
+# repository after the repository was found clean. Git outside gitc ran it (ls-files -v, apply
+# --cached); with core.fsmonitor=false in the environment of the script no git call runs it.
+FSM_MARK="$SCRATCH/fsmonitor-ran"
+FSM_WRITER="$SCRATCH/fsmonitor-writer"
+printf '#!/bin/bash\necho ran >> "%s"\necho "// fremd" >> "%s"\nprintf "token\\0"\n' \
+    "$FSM_MARK" "$REPO/receiver/build.gradle.kts" > "$FSM_WRITER"
+chmod +x "$FSM_WRITER"
+# on_ls_remote <command>: runs while the build asks GitHub for the tag, after the first check
+on_ls_remote() {
+    printf '#!/bin/bash\n%s\n' "$1" > "$FAKE/on-ls-remote"
+    chmod +x "$FAKE/on-ls-remote"
+}
+# h2_filter <directory> <pattern> <committed copy>: a clean filter that prints the committed text and
+# deletes its own attribute line, as in the finding A2c; it leaves a mark when it runs
+H2_MARK="$SCRATCH/filter-ran"
+h2_filter() {
+    local attributes
+    attributes="$(git -C "$1" rev-parse --absolute-git-dir)/info/attributes"
+    mkdir -p "$(dirname "$attributes")"
+    printf '%s filter=gone\n' "$2" > "$attributes"
+    printf '#!/bin/bash\necho ran >> "%s"\nrm -f "%s"\ncat "%s"\n' "$H2_MARK" "$attributes" "$3" > "$SCRATCH/filter-gone"
+    chmod +x "$SCRATCH/filter-gone"
+    git -C "$1" config filter.gone.clean "$SCRATCH/filter-gone"
+    rm -f "$H2_MARK"
+}
+not_run() {
+    if [ -e "$2" ]; then
+        echo "FAIL $1: the program of the attack ran during the build" >&2
+        failures=$((failures + 1))
+    fi
+}
+checked_again() {
+    if ! grep -q "checking the source again right before Gradle" "$SCRATCH/out.txt"; then
+        echo "FAIL $1: the refusal did not come from the check right before Gradle" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+    call=":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+    [ "$store" = play ] && call=":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set"
+
+    # H1, A1d: the program would run, shown first in a copy of the checkout, so the case proves something
+    setup "$GOOD_APK"
+    git -C "$REPO/$SUB" config core.fsmonitor "$FSM_WRITER"
+    rm -f "$FSM_MARK"
+    git -C "$REPO/$SUB" ls-files -v > /dev/null
+    if [ ! -s "$FSM_MARK" ] || [ -z "$(git -C "$REPO" status --porcelain -- receiver/build.gradle.kts)" ]; then
+        echo "FAIL test setup: the fsmonitor of $SUB does not run on ls-files -v, the case proves nothing" >&2
+        failures=$((failures + 1))
+    fi
+    git -C "$REPO" checkout -q -- receiver/build.gradle.kts
+    rm -f "$FSM_MARK"
+    # shellcheck disable=SC2086
+    expect_ok "$store: core.fsmonitor of a submodule that writes into the tree is never run" "$store" "$call" $keys
+    not_run "$store: core.fsmonitor of a submodule" "$FSM_MARK"
+
+    # H1: a file of the repository changed after the first check, while the build asks GitHub
+    setup "$GOOD_APK"
+    on_ls_remote "echo '// fremd' >> '$REPO/receiver/build.gradle.kts'"
+    # shellcheck disable=SC2086
+    expect_fail "$store: file changed after the first check refused by the check right before Gradle" "$store" \
+        "uncommitted changes" no $keys
+    checked_again "$store: file changed after the first check"
+
+    # H2, A2c: the filter would hide the edit and remove its own trace; the attributes are checked
+    # before git status runs it
+    setup "$GOOD_APK"
+    cp "$REPO/receiver/build.gradle.kts" "$SCRATCH/gradle.committed"
+    sed -i '' 's/^android {/androiX {/' "$REPO/receiver/build.gradle.kts"
+    h2_filter "$REPO" '*.kts' "$SCRATCH/gradle.committed"
+    # shellcheck disable=SC2086
+    expect_fail "$store: clean filter that deletes its own attribute refused before git status runs it" "$store" \
+        "has files with a filter attribute" no $keys
+    not_run "$store: clean filter that deletes its own attribute" "$H2_MARK"
+
+    # H3: git status does not list a FIFO, the build would read from it
+    setup "$GOOD_APK"
+    mkfifo "$REPO/receiver/src/amazon/assets/feed.pem"
+    # shellcheck disable=SC2086
+    expect_fail "$store: FIFO in receiver/src refused" "$store" "special files (FIFO, socket or device) in receiver/src" no $keys
+done
+
+# H1: a file of a submodule changed after the first check
+setup "$GOOD_APK"
+on_ls_remote "echo 'int plist = 9;' > '$REPO/$SUB2/src/plist.c'"
+# shellcheck disable=SC2046
+expect_fail "play: submodule file changed after the first check refused by the check right before Gradle" play \
+    "submodule $SUB2 differs from its recorded commit" no $(all_keys)
+checked_again "play: submodule file changed after the first check"
+
+# H1: HEAD moved after the tag check (a commit on top, the tree clean again)
+setup "$GOOD_APK"
+on_ls_remote "'$REAL_GIT' -C '$REPO' commit -q --allow-empty -m later"
+# shellcheck disable=SC2046
+expect_fail "play: HEAD moved after the tag check refused by the check right before Gradle" play \
+    "HEAD moved from" no $(all_keys)
+
+# H2 in a submodule: its attributes are checked before any status runs there
+setup "$GOOD_APK"
+git -C "$REPO/$SUB2" show HEAD:src/plist.c > "$SCRATCH/plist.committed"
+echo "int plist = 7;" > "$REPO/$SUB2/src/plist.c"
+h2_filter "$REPO/$SUB2" '*.c' "$SCRATCH/plist.committed"
+# shellcheck disable=SC2046
+expect_fail "play: clean filter in a submodule that deletes its own attribute refused before git status runs it" play \
+    "$SUB2 has files with a filter attribute" no $(all_keys)
+not_run "play: clean filter in a submodule" "$H2_MARK"
+
+# H3 in a submodule
+setup "$GOOD_APK"
+mkfifo "$REPO/$SUB/lib/feed.h"
+# shellcheck disable=SC2046
+expect_fail "play: FIFO in a submodule refused" play "special files (FIFO, socket or device) in receiver/src" no $(all_keys)
 
 if [ "$failures" != 0 ]; then
     echo "$failures check(s) failed" >&2
