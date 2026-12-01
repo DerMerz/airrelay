@@ -13,3 +13,6 @@ measure-*.log
 measure-*.csv
 # Python bytecode of the tools/ scripts
 __pycache__/
+
+# Claude Code, settings of one machine
+.claude/

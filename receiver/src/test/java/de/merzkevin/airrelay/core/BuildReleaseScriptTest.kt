@@ -124,12 +124,34 @@ class BuildReleaseScriptTest {
                 "amazon: directory .DS_Store/ with sources in receiver/src refused",
                 "amazon: directory .DS_Store/ with sources in a submodule refused",
                 "play: real .DS_Store in receiver/src and in both submodules allowed",
-                "amazon: real .DS_Store in receiver/src and in both submodules allowed")) {
+                "amazon: real .DS_Store in receiver/src and in both submodules allowed",
+                // F1/F2/F3: diff drivers, conversions, a work tree elsewhere, the committed .gitignore
+                "play: edit in a submodule hidden from git diff by a textconv driver refused",
+                "play: staged edit in a submodule hidden from git diff --cached by a textconv driver refused",
+                "play: submodule whose core.worktree points at a clean copy refused",
+                "play: core.worktree of the repository pointing at a clean copy refused",
+                "play: GIT_DIR and GIT_WORK_TREE pointing at a clean copy ignored, the change refused",
+                "play: tree of the tagged commit swapped by git replace refused",
+                "play: .claude/settings.local.json hidden by core.excludesFile allowed, the committed .gitignore names .claude/",
+                "amazon: edit in a submodule hidden from git diff by a textconv driver refused",
+                "amazon: staged edit in a submodule hidden from git diff --cached by a textconv driver refused",
+                "amazon: submodule whose core.worktree points at a clean copy refused",
+                "amazon: core.worktree of the repository pointing at a clean copy refused",
+                "amazon: GIT_DIR and GIT_WORK_TREE pointing at a clean copy ignored, the change refused",
+                "amazon: tree of the tagged commit swapped by git replace refused",
+                "amazon: .claude/settings.local.json hidden by core.excludesFile allowed, the committed .gitignore names .claude/",
+                "play: edit in a submodule with diff.external and diff.<driver>.command refused",
+                "play: tree of a submodule's recorded commit swapped by git replace refused",
+                "play: ident attribute in a submodule's info/attributes refused",
+                "amazon: working-tree-encoding attribute in the repository's info/attributes refused",
+                "play: CRLF in a submodule hidden by core.autocrlf refused",
+                "amazon: CRLF in receiver/src hidden by a text eol=crlf attribute refused",
+                "amazon: untracked .claude/settings.local.json allowed, the committed .gitignore names .claude/")) {
             assertTrue("check '$name' is gone", out.contains("ok   $name"))
         }
     }
 
     private companion object {
-        const val CHECKS = 140
+        const val CHECKS = 161
     }
 }

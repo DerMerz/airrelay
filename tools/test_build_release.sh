@@ -862,6 +862,179 @@ for store in play amazon; do
     expect_ok "$store: real .DS_Store in receiver/src and in both submodules allowed" "$store" "$call" $keys
 done
 
+# --- source: diff drivers, conversions and a work tree elsewhere (F1, F2, F3, 01.12.2026) ----------
+# Each case first shows that plain git (status, or the git diff the check used before) really reports
+# nothing, so the refusal is for the hidden change and not for something else.
+
+# fooled <directory> [git diff arguments]: plain git diff --quiet there reports no change
+fooled() {
+    local dir="$1"
+    shift
+    if ! git -C "$dir" diff --quiet "$@"; then
+        echo "FAIL test setup: git diff --quiet $* in $dir sees the change, the setting does not hide it" >&2
+        failures=$((failures + 1))
+    fi
+}
+# a textconv driver that prints the same line for every file, attribute in the submodule's info/attributes
+same_textconv() {
+    printf '*.c diff=same\n' > "$(git -C "$1" rev-parse --absolute-git-dir)/info/attributes"
+    git -C "$1" config diff.same.textconv "sh -c 'echo same'"
+}
+# a copy of a directory at its clean state, for core.worktree and GIT_WORK_TREE to point at
+CLEAN_COPY="$SCRATCH/clean-copy"
+clean_copy() {
+    rm -rf "$CLEAN_COPY"
+    cp -R "$1" "$CLEAN_COPY"
+}
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+
+    # F1: git diff --quiet compared the textconv output, "same" against "same"
+    setup "$GOOD_APK"
+    same_textconv "$REPO/$SUB"
+    echo "int raop = 666;" > "$REPO/$SUB/lib/raop.c"
+    fooled "$REPO/$SUB"
+    # shellcheck disable=SC2086
+    expect_fail "$store: edit in a submodule hidden from git diff by a textconv driver refused" "$store" \
+        "submodule $SUB differs from its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    same_textconv "$REPO/$SUB"
+    echo "int raop = 666;" > "$REPO/$SUB/lib/raop.c"
+    git -C "$REPO/$SUB" add lib/raop.c
+    fooled "$REPO/$SUB" --cached HEAD
+    # shellcheck disable=SC2086
+    expect_fail "$store: staged edit in a submodule hidden from git diff --cached by a textconv driver refused" "$store" \
+        "submodule $SUB has staged changes in its own index" no $keys
+
+    # F2: core.worktree of the submodule points at a clean copy; the real one has a new and a changed file
+    setup "$GOOD_APK"
+    clean_copy "$REPO/$SUB"
+    git -C "$REPO/$SUB" config core.worktree "$CLEAN_COPY"
+    echo "int evil;" > "$REPO/$SUB/lib/evil.c"
+    echo "int raop = 666;" > "$REPO/$SUB/lib/raop.c"
+    unseen "$REPO/$SUB"
+    # shellcheck disable=SC2086
+    expect_fail "$store: submodule whose core.worktree points at a clean copy refused" "$store" \
+        "for submodule $SUB (core.worktree in its git config)" no $keys
+
+    # F2 in this repository: until now it held only because git submodule status happened to fail
+    setup "$GOOD_APK"
+    clean_copy "$REPO"
+    git -C "$REPO" config core.worktree "$CLEAN_COPY"
+    echo "// hidden" >> "$REPO/receiver/build.gradle.kts"
+    echo "class Fremd" > "$REPO/receiver/src/main/Fremd.kt"
+    unseen "$REPO"
+    # shellcheck disable=SC2086
+    expect_fail "$store: core.worktree of the repository pointing at a clean copy refused" "$store" \
+        "(core.worktree in .git/config)" no $keys
+
+    # GIT_DIR and GIT_WORK_TREE from the caller's environment are dropped: the real tree is checked
+    setup "$GOOD_APK"
+    clean_copy "$REPO"
+    echo "// hidden" >> "$REPO/receiver/build.gradle.kts"
+    unseen "$REPO" GIT_DIR="$CLEAN_COPY/.git" GIT_WORK_TREE="$CLEAN_COPY"
+    # shellcheck disable=SC2086
+    expect_fail "$store: GIT_DIR and GIT_WORK_TREE pointing at a clean copy ignored, the change refused" "$store" \
+        "uncommitted changes" no $keys GIT_DIR="$CLEAN_COPY/.git" GIT_WORK_TREE="$CLEAN_COPY"
+
+    # a replace ref keeps the hash of the tagged HEAD and swaps its tree for one with a new source file
+    setup "$GOOD_APK"
+    echo "class Evil" > "$REPO/receiver/src/main/Evil.kt"
+    git -C "$REPO" add receiver/src/main/Evil.kt
+    evil="$(git -C "$REPO" commit-tree "$(git -C "$REPO" write-tree)" -p HEAD -m evil)"
+    git -C "$REPO" replace "$(git -C "$REPO" rev-parse HEAD)" "$evil"
+    git -C "$REPO" reset -q
+    unseen "$REPO"
+    # shellcheck disable=SC2086
+    expect_fail "$store: tree of the tagged commit swapped by git replace refused" "$store" \
+        "uncommitted changes" no $keys
+
+    # F3: Claude Code's .claude/settings.local.json, hidden on the development machine by the global
+    # excludes, is named in the committed .gitignore and does not stop the release
+    setup "$GOOD_APK"
+    cp "$ROOT/.gitignore" "$REPO/.gitignore"
+    git -C "$REPO" commit -q -am "the real .gitignore"
+    git -C "$REPO" tag -f v0.1.5 > /dev/null
+    git -C "$REPO" push -q -f origin HEAD:refs/heads/main refs/tags/v0.1.5
+    mkdir -p "$REPO/.claude"
+    echo "{}" > "$REPO/.claude/settings.local.json"
+    printf '.claude/\n' > "$SCRATCH/global-excludes"
+    printf '[core]\n\texcludesFile = %s\n' "$SCRATCH/global-excludes" > "$GLOBAL_CONFIG"
+    call=":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+    [ "$store" = play ] && call=":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set"
+    # shellcheck disable=SC2086
+    expect_ok "$store: .claude/settings.local.json hidden by core.excludesFile allowed, the committed .gitignore names .claude/" \
+        "$store" "$call" $keys GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+done
+
+# measured without effect, pinned so that it stays that way: diff.external and a diff driver's
+# command are not run by git diff --quiet (git 2.49); the flag --no-ext-diff stays on every call anyway
+setup "$GOOD_APK"
+printf '*.c diff=x\n' > "$(git -C "$REPO/$SUB" rev-parse --absolute-git-dir)/info/attributes"
+git -C "$REPO/$SUB" config diff.x.command true
+git -C "$REPO/$SUB" config diff.external true
+echo "int raop = 666;" > "$REPO/$SUB/lib/raop.c"
+# shellcheck disable=SC2046
+expect_fail "play: edit in a submodule with diff.external and diff.<driver>.command refused" play \
+    "submodule $SUB differs from its recorded commit" no $(all_keys)
+
+# a replace ref inside a submodule: HEAD keeps the recorded hash, its tree has the edit
+setup "$GOOD_APK"
+echo "int raop = 666;" > "$REPO/$SUB/lib/raop.c"
+git -C "$REPO/$SUB" add lib/raop.c
+evil="$(git -C "$REPO/$SUB" commit-tree "$(git -C "$REPO/$SUB" write-tree)" -p HEAD -m evil)"
+git -C "$REPO/$SUB" replace "$SUB_RECORDED" "$evil"
+git -C "$REPO/$SUB" reset -q
+unseen "$REPO/$SUB"
+# shellcheck disable=SC2046
+expect_fail "play: tree of a submodule's recorded commit swapped by git replace refused" play \
+    "submodule $SUB" no $(all_keys)
+
+# ident and working-tree-encoding: conversions before the comparison, like a filter
+setup "$GOOD_APK"
+printf 'lib/raop.c ident\n' > "$(git -C "$REPO/$SUB" rev-parse --absolute-git-dir)/info/attributes"
+# shellcheck disable=SC2046
+expect_fail "play: ident attribute in a submodule's info/attributes refused" play \
+    "$SUB has files with a filter attribute or another conversion" no $(all_keys)
+
+setup "$GOOD_APK"
+printf '*.kts working-tree-encoding=ISO-8859-1\n' > "$REPO/.git/info/attributes"
+expect_fail "amazon: working-tree-encoding attribute in the repository's info/attributes refused" amazon \
+    "has files with a filter attribute or another conversion" no
+
+# line endings: with core.autocrlf a staged CRLF file is stored as LF, git status calls it clean
+setup "$GOOD_APK"
+git -C "$REPO/$SUB2" config core.autocrlf true
+printf 'int plist = 1;\r\n' > "$REPO/$SUB2/src/plist.c"
+git -C "$REPO/$SUB2" add src/plist.c 2> /dev/null
+unseen "$REPO/$SUB2"
+# shellcheck disable=SC2046
+expect_fail "play: CRLF in a submodule hidden by core.autocrlf refused" play \
+    "$SUB2 has files whose line endings in the work tree differ from the index" no $(all_keys)
+
+setup "$GOOD_APK"
+printf '*.txt text eol=crlf\n' > "$REPO/.git/info/attributes"
+sed 's/$/\r/' "$REPO/receiver/src/main/cpp/CMakeLists.txt" > "$SCRATCH/crlf.txt"
+cp "$SCRATCH/crlf.txt" "$REPO/receiver/src/main/cpp/CMakeLists.txt"
+git -C "$REPO" add receiver/src/main/cpp/CMakeLists.txt 2> /dev/null
+unseen "$REPO"
+expect_fail "amazon: CRLF in receiver/src hidden by a text eol=crlf attribute refused" amazon \
+    "has files whose line endings in the work tree differ from the index" no
+
+# positive control without the global excludes: the committed .gitignore alone keeps .claude/ out
+setup "$GOOD_APK"
+cp "$ROOT/.gitignore" "$REPO/.gitignore"
+git -C "$REPO" commit -q -am "the real .gitignore"
+git -C "$REPO" tag -f v0.1.5 > /dev/null
+git -C "$REPO" push -q -f origin HEAD:refs/heads/main refs/tags/v0.1.5
+mkdir -p "$REPO/.claude"
+echo "{}" > "$REPO/.claude/settings.local.json"
+expect_ok "amazon: untracked .claude/settings.local.json allowed, the committed .gitignore names .claude/" amazon \
+    ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+
 # --- source: OpenSSL checked against its pinned SHA-256 (D3, 01.12.2026) --------------------------
 
 # what the stand-in Gradle saw of earlier native builds when it started

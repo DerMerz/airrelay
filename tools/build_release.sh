@@ -31,6 +31,23 @@ if [ "$STORE" != amazon ] && [ "$STORE" != play ]; then
     exit 2
 fi
 
+# git takes the repository, its index and its objects from the environment before any setting
+# applies: with GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE or the rest of git's own list
+# (git rev-parse --local-env-vars) exported, every check below, the submodules included, would
+# look at another tree than the one Gradle builds. Replace refs (git replace) keep the hash of HEAD,
+# so the tag check passes, while status, diff and ls-tree read the tree that replaces it
+# (F2, 01.12.2026, both measured with git 2.49).
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+export GIT_NO_REPLACE_OBJECTS=1
+# core.worktree in .git/config points git at another directory: status then reports that one,
+# clean, while Gradle builds this one (F2).
+if ! top="$(git rev-parse --show-toplevel 2>/dev/null)" || [ "$top" != "$(pwd -P)" ]; then
+    echo "FAIL: git checks ${top:-no work tree}, not $(pwd -P) (core.worktree in .git/config); the checks below would look at another directory than the one the build reads" >&2
+    echo "next step: git config --unset core.worktree, then build again" >&2
+    exit 1
+fi
+
 # Amazon's public key: dropped into ../store/amazon/ from the developer console, taken over
 # into the app's assets here (it is public, it belongs into the repository). Before the source
 # check on purpose: a key taken over changes the tree, so the build stops until it is committed.
@@ -78,6 +95,11 @@ hidden="$(hidden_by_flags .)"
 #   core.checkStat=minimal, core.trustctime=false
 #                                  an edit of the same length with the old mtime put back is not seen
 #   core.fileMode=false            a changed executable bit is not seen
+#   diff.<driver>.textconv         with an attribute diff=<driver>, git diff --quiet compares the
+#                                  converted text, so a converter that prints the same for both sides
+#                                  hides an edit; every git diff below therefore takes --no-textconv
+#                                  --no-ext-diff (also against diff.external and diff.<driver>.command).
+#                                  git status does not use either (F1, 01.12.2026)
 # Checked and without effect on these checks: diff.ignoreSubmodules and submodule.<name>.ignore
 # (every submodule is compared on its own below, `git submodule status` still prints "+"),
 # status.showUntrackedFiles inside a submodule (overridden here as well). core.excludesFile and
@@ -124,18 +146,38 @@ fi
 # core.attributesFile) decides what git compares: one that prints the committed text makes git diff
 # report an edited file as unchanged, while the build reads the edited file. Neither this repository
 # nor a submodule uses one, so any filter attribute stops the build (E1, 01.12.2026).
+# The same holds for the two other conversions git applies before it compares (F1, 01.12.2026,
+# measured with git 2.49): ident collapses "$Id: <anything> $" to "$Id$", so code written inside
+# it is invisible to status and diff once staged; working-tree-encoding compares the re-encoded
+# text. Neither is used anywhere in the tree either.
 filtered() {
-    gitc -C "$1" ls-files -z | gitc -C "$1" check-attr --stdin -z filter \
-        | tr '\0' '\n' | paste - - - | awk -F'\t' '$3 != "unspecified" && $3 != "unset" { print $1 " (filter=" $3 ")" }'
+    gitc -C "$1" ls-files -z | gitc -C "$1" check-attr --stdin -z filter ident working-tree-encoding \
+        | tr '\0' '\n' | paste - - - | awk -F'\t' '$3 != "unspecified" && $3 != "unset" { print $1 " (" $2 "=" $3 ")" }'
 }
 refuse_filtered() {
-    echo "FAIL: $1 has files with a filter attribute; git compares the filtered text, not the file the build reads:" >&2
+    echo "FAIL: $1 has files with a filter attribute or another conversion git applies before it compares (ident, working-tree-encoding); git compares the converted text, not the file the build reads:" >&2
     echo "$2" >&2
-    echo "next step: remove the filter line from .git/info/attributes (or from the file core.attributesFile names), then build again" >&2
+    echo "next step: remove that line from .git/info/attributes (or from the file core.attributesFile names), then build again" >&2
+    exit 1
+}
+# Line endings are the one conversion the tree uses (libplist: * text=auto): with core.autocrlf or a
+# text/eol attribute git compares a file after turning CRLF into LF, so a file whose line endings
+# were changed, staged or not, looks clean while the build reads other bytes than the tag holds.
+# ls-files --eol shows both sides as they are: i/ the index, w/ the work tree. A file missing from
+# the work tree (empty w/) is left to the checks of changed files (F1, 01.12.2026).
+eol_changed() {
+    gitc -C "$1" ls-files --eol | awk '{ i = substr($1, 3); w = substr($2, 3) } i != "" && w != "" && i != w'
+}
+refuse_eol() {
+    echo "FAIL: $1 has files whose line endings in the work tree differ from the index; git compares them after converting the line endings (core.autocrlf, core.eol or a text/eol attribute), the build reads them as they are:" >&2
+    echo "$2" >&2
+    echo "next step: check core.autocrlf, core.eol and .git/info/attributes in $1, restore each file listed from the index (git -C $1 checkout -- <datei>), then build again" >&2
     exit 1
 }
 with_filter="$(filtered .)"
 [ -z "$with_filter" ] || refuse_filtered . "$with_filter"
+eol="$(eol_changed .)"
+[ -z "$eol" ] || refuse_eol . "$eol"
 # The native sources (UxPlay and the rest of receiver/src/main/cpp/third_party) are submodules,
 # and the GPL source of a store version is the tag: each one must be checked out at exactly the
 # commit the tag records.
@@ -163,6 +205,15 @@ while read -r _ type recorded path; do
         echo "FAIL: submodule $path is not checked out (git submodule update --init)" >&2
         exit 1
     fi
+    # core.worktree in the submodule's git config points git at another directory: status and diff
+    # then report a clean copy while the native build reads $path, and --show-prefix above stays
+    # empty. A submodule whose .git is a file has core.worktree set by git itself, to $path (F2).
+    sub_top="$(git -C "$path" rev-parse --show-toplevel)"
+    if [ "$sub_top" != "$(cd "$path" && pwd -P)" ]; then
+        echo "FAIL: git checks $sub_top for submodule $path (core.worktree in its git config); the checks would look at another directory than the one the native build reads" >&2
+        echo "next step: set core.worktree in the git config of $path back to that directory (git -C $path config core.worktree \"\$(cd $path && pwd -P)\"), then build again" >&2
+        exit 1
+    fi
     actual="$(git -C "$path" rev-parse HEAD)"
     if [ "$actual" != "$recorded" ]; then
         echo "FAIL: submodule $path is at $actual, but the tag records $recorded" >&2
@@ -172,6 +223,8 @@ while read -r _ type recorded path; do
     [ -z "$hidden" ] || refuse_hidden "$path" "$hidden"
     with_filter="$(filtered "$path")"
     [ -z "$with_filter" ] || refuse_filtered "$path" "$with_filter"
+    eol="$(eol_changed "$path")"
+    [ -z "$eol" ] || refuse_eol "$path" "$eol"
     # An ignored file (.gitignore of the submodule, its info/exclude, the global excludes) is read
     # by the native build like any other: CMakeLists.txt globs UxPlay/lib/*.c and *.h, and an
     # #include finds a header there first. Neither the patches nor the build create files inside a
@@ -189,9 +242,9 @@ while read -r _ type recorded path; do
     # (applyUxplayPatches) restores the files it patches from that index (git checkout --) before
     # it applies the patches, so a staged change, or a file taken out with git rm --cached, would
     # end up in the build while the working tree looks exactly right.
-    if ! gitc -C "$path" diff --cached --quiet HEAD; then
+    if ! gitc -C "$path" diff --cached --quiet --no-textconv --no-ext-diff HEAD; then
         echo "FAIL: submodule $path has staged changes in its own index; the native patch step restores files from that index, so they would end up in the build" >&2
-        gitc -C "$path" diff --cached --name-status HEAD >&2
+        gitc -C "$path" diff --cached --name-status --no-textconv --no-ext-diff HEAD >&2
         echo "next step: git -C $path reset -q   (sets the index back to the recorded commit, leaves the files as they are), then build again" >&2
         exit 1
     fi
@@ -210,7 +263,7 @@ while read -r _ type recorded path; do
                 git -C "$path" apply --cached --unidiff-zero "$patch" || same=no
             done
             gitc -C "$path" update-index -q --refresh || true
-            gitc -C "$path" diff --quiet || same=no
+            gitc -C "$path" diff --quiet --no-textconv --no-ext-diff || same=no
             [ -z "$(gitc -C "$path" ls-files --others --exclude-standard | without_ds_store)" ] || same=no
         fi
         unset GIT_INDEX_FILE
