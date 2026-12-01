@@ -23,21 +23,31 @@ import java.util.concurrent.TimeUnit
  * repository with a local origin, stand-ins for Gradle and the signing tools, no network) run
  * with every unit test run, so packaging stops when one of them breaks. The number of checks
  * and the names of the ones that hold the store rules are pinned so the list cannot shrink.
+ *
+ * The checks run once per test class, started with the git settings tools/build_release.sh exports
+ * for its own git calls (and more of the same kind): Gradle runs as a child of that script, so this
+ * is the environment the tests see in every store build. With them left in place the cases with a
+ * hook, an fsmonitor or a replace ref proved nothing (13 failed setup checks in the Play build of
+ * v0.1.6, 01.12.2026); tools/test_build_release.sh clears them before its first git call.
  */
 class BuildReleaseScriptTest {
-    private val root: File = generateSequence(File("").absoluteFile) { it.parentFile }
-        .first { File(it, "tools/build_release.sh").exists() && File(it, "settings.gradle.kts").exists() }
+    @Test
+    fun theChecksHoldWhenTheCallerExportsGitSettings() {
+        val out = run.output
+        val cleared = out.lines().firstOrNull { it.startsWith(CLEARED) }
+        assertTrue("tools/test_build_release.sh does not report the git environment it cleared:\n$out", cleared != null)
+        val names = cleared!!.removePrefix(CLEARED).trim().split(" ").toSet()
+        for (name in CALLER_GIT_ENV.keys) {
+            assertTrue("$name was set for the checks but is not among the cleared ones: $cleared", name in names)
+        }
+        assertEquals(out, emptyList<String>(), out.lines().filter { it.startsWith("FAIL test setup") })
+        assertEquals(out, 0, run.exitCode)
+    }
 
     @Test
     fun theStoreBuildScriptRefusesEveryWrongSignature() {
-        val p = ProcessBuilder("bash", "tools/test_build_release.sh")
-            .directory(root)
-            .redirectErrorStream(true)
-            .start()
-        val out = p.inputStream.bufferedReader().readText()
-        // 204 s on the Mac mini alone with 187 checks (01.12.2026); room for a parallel Gradle test run
-        assertTrue("tools/test_build_release.sh did not finish", p.waitFor(600, TimeUnit.SECONDS))
-        assertEquals(out, 0, p.exitValue())
+        val out = run.output
+        assertEquals(out, 0, run.exitCode)
         assertTrue(out, out.contains("all checks passed"))
         assertEquals(out, CHECKS, out.lines().count { it.startsWith("ok   ") })
         for (name in listOf("APK with debug certificate", "AAB with debug certificate", "AAB with a foreign key",
@@ -177,7 +187,38 @@ class BuildReleaseScriptTest {
         }
     }
 
+    private class Run(val exitCode: Int, val output: String)
+
     private companion object {
         const val CHECKS = 199
+        const val CLEARED = "git environment of the caller cleared:"
+
+        // What tools/build_release.sh exports before Gradle (core.hooksPath, core.fsmonitor,
+        // GIT_NO_REPLACE_OBJECTS), plus settings of the same kind that would hide a change from git
+        // status, a GIT_DIR pointing nowhere and a -c setting passed down by a calling git.
+        val CALLER_GIT_ENV = mapOf(
+            "GIT_CONFIG_COUNT" to "4",
+            "GIT_CONFIG_KEY_0" to "core.hooksPath", "GIT_CONFIG_VALUE_0" to "/dev/null",
+            "GIT_CONFIG_KEY_1" to "core.fsmonitor", "GIT_CONFIG_VALUE_1" to "false",
+            "GIT_CONFIG_KEY_2" to "status.showUntrackedFiles", "GIT_CONFIG_VALUE_2" to "all",
+            "GIT_CONFIG_KEY_3" to "core.trustctime", "GIT_CONFIG_VALUE_3" to "true",
+            "GIT_NO_REPLACE_OBJECTS" to "1",
+            "GIT_CONFIG_PARAMETERS" to "'core.filemode'='true'",
+            "GIT_DIR" to "/nonexistent/airrelay.git",
+        )
+
+        val run: Run by lazy {
+            val root = generateSequence(File("").absoluteFile) { it.parentFile }
+                .first { File(it, "tools/build_release.sh").exists() && File(it, "settings.gradle.kts").exists() }
+            val pb = ProcessBuilder("bash", "tools/test_build_release.sh")
+                .directory(root)
+                .redirectErrorStream(true)
+            pb.environment().putAll(CALLER_GIT_ENV)
+            val p = pb.start()
+            val out = p.inputStream.bufferedReader().readText()
+            // 204 s on the Mac mini alone with 187 checks (01.12.2026); room for a parallel Gradle test run
+            assertTrue("tools/test_build_release.sh did not finish", p.waitFor(600, TimeUnit.SECONDS))
+            Run(p.exitValue(), out)
+        }
     }
 }

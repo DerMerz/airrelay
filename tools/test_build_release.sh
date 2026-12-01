@@ -14,8 +14,17 @@ SCRATCH="$(mktemp -d)"
 # directories a case took the read permission from are given it back first, or rm leaves them behind
 trap 'chmod -R u+rwx "$SCRATCH" 2> /dev/null; rm -rf "$SCRATCH"' EXIT
 
-# git in the throwaway repositories must not see the developer's own configuration or hooks
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+# git in the throwaway repositories must not see the developer's own configuration or hooks.
+# Nothing of the caller's git environment reaches the cases either: tools/build_release.sh exports
+# GIT_CONFIG_COUNT (core.hooksPath=/dev/null, core.fsmonitor=false) and GIT_NO_REPLACE_OBJECTS for its
+# own git calls, Gradle runs as its child and these checks run inside Gradle's unit tests. With them the
+# cases with a hook, an fsmonitor or a replace ref proved nothing (13 failed setup checks in the Play
+# build of v0.1.6, 01.12.2026). Every GIT_* variable goes; the ones the cases need are set below.
+CALLER_GIT_ENV="$(compgen -e | grep '^GIT_' | tr '\n' ' ' || true)"
+# shellcheck disable=SC2046
+unset $(compgen -e | grep '^GIT_' || true)
+if [ -n "$(compgen -e | grep '^GIT_' || true)" ]; then echo "FAIL harness: git variables of the caller still set" >&2; exit 1; fi
+echo "git environment of the caller cleared: ${CALLER_GIT_ENV:-none}"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid

@@ -112,7 +112,7 @@ class StoreFlavorGuardTest {
                 "aDisconnectDuringAPurchaseDeliversTheResultAndReconnectsToAcknowledge",
                 "aSetupThatNeverAnswersIsDroppedForAFreshClient"),
             "src/test/java/de/merzkevin/airrelay/core/BuildReleaseScriptTest.kt" to listOf(
-                "theStoreBuildScriptRefusesEveryWrongSignature"),
+                "theStoreBuildScriptRefusesEveryWrongSignature", "theChecksHoldWhenTheCallerExportsGitSettings"),
             "src/testPlay/java/de/merzkevin/airrelay/billing/PlayTranslateTest.kt" to listOf(
                 "aPendingPurchaseStaysPendingAndAnOpenOneStaysUnacknowledged", "aBoughtPurchaseCarriesItsFlagsUnchanged",
                 "basePlansAndTrialOffersAreTranslatedPhaseByPhase", "everyResponseCodeMapsToItsMeaningAndUnknownOnesToOther"),
