@@ -129,6 +129,51 @@ class PlayBillingLibraryTest {
         assertEquals("de.merzkevin.airrelay.pro", purchases.single().second?.sku)
     }
 
+    /**
+     * The same after a setup timeout, with the real library: the first client's setup never
+     * answers (startConnection swallowed, the rest is the real BillingLibrary), the app drops it
+     * after ten seconds and builds a fresh one. Only the fresh BillingClient is left in the app,
+     * and the listener it holds must still bring a purchase to the app.
+     */
+    @Test
+    fun aPurchaseReportedThroughTheFreshRealClientAfterASetupTimeoutReachesTheApp() {
+        val purchases = ArrayList<Pair<PurchaseResult, ReceiptInfo?>>()
+        val userData = ArrayList<Boolean>()
+        val listener = object : StoreClient.Listener {
+            override fun onUserData(ok: Boolean) { userData += ok }
+            override fun onProducts(ok: Boolean, prices: Map<String, String>, trials: Map<String, String>, unavailable: Set<String>) = Unit
+            override fun onReceipts(ok: Boolean, page: List<ReceiptInfo>, hasMore: Boolean) = Unit
+            override fun onPurchase(result: PurchaseResult, receipt: ReceiptInfo?) { purchases += result to receipt }
+        }
+        val built = ArrayList<PlayLibrary>()
+        val client = PlayStoreClient { a: Application, updates: PurchasesUpdatedListener ->
+            val real = BillingLibrary(a, updates)
+            object : PlayLibrary by real {
+                override fun startConnection(setup: (BillingResult) -> Unit, disconnected: () -> Unit) = Unit
+            }.also { built += it }
+        }
+        client.start(app, listener)
+        val before = listenersHeldByTheLibrary(client)
+        assertEquals(1, before.size)
+        client.requestUserData()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10_000))
+        assertEquals(listOf(false), userData)
+        assertEquals("a fresh client after the timeout", 2, built.size)
+
+        val held = listenersHeldByTheLibrary(client)
+        assertEquals("purchase listeners held by the fresh BillingClient: $held", 1, held.size)
+        val bought = Purchase(
+            """{"purchaseToken":"t2","productIds":["de.merzkevin.airrelay.pro"],"purchaseState":0,"acknowledged":false}""",
+            "",
+        )
+        held.single().onPurchasesUpdated(BillingResult.newBuilder().setResponseCode(BillingResponseCode.OK).build(), mutableListOf(bought))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("the purchase Play reported through the fresh client never reached the app", 1, purchases.size)
+        assertEquals(PurchaseResult.SUCCESSFUL, purchases.single().first)
+        assertEquals("t2", purchases.single().second?.receiptId)
+    }
+
     /** The production constructor end to end: whatever the library does without Play, the app hears "no" in time. */
     @Test
     fun theProductionClientReportsNotReachableWithinTenSeconds() {

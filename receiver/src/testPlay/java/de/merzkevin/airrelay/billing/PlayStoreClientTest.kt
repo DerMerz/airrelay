@@ -40,7 +40,8 @@ import kotlin.concurrent.thread
 @Config(sdk = [34])
 class PlayStoreClientTest {
 
-    private class FakeLibrary : PlayLibrary {
+    /** [updates] is the purchase listener the client handed over when it built this library, the one Play would call. */
+    private class FakeLibrary(val updates: PurchasesUpdatedListener) : PlayLibrary {
         val setups = ArrayList<(BillingResult) -> Unit>()
         val disconnects = ArrayList<() -> Unit>()
         var ended = false
@@ -118,7 +119,7 @@ class PlayStoreClientTest {
 
     private val libraries = ArrayList<FakeLibrary>()
     private val answers = Answers()
-    private val client = PlayStoreClient { _: Application, _: PurchasesUpdatedListener -> FakeLibrary().also { libraries += it } }
+    private val client = PlayStoreClient { _: Application, updates: PurchasesUpdatedListener -> FakeLibrary(updates).also { libraries += it } }
 
     private val lib: FakeLibrary
         get() = libraries.last()
@@ -209,6 +210,43 @@ class PlayStoreClientTest {
         lib.setups.single()(result(BillingResponseCode.OK))
         idle()
         assertEquals(listOf(false, true), answers.userData)
+    }
+
+    /**
+     * After a setup timeout the fresh client is the only one Play still talks to, so the purchase
+     * listener it was built with is the only way a purchase made after the timeout reaches the
+     * app. Built with any other listener, the customer pays, never gets Pro, the purchase is never
+     * acknowledged and Play refunds it after three days, while every other test stays green.
+     * The purchase runs end to end through the fresh client and is reported through the listener
+     * that client received, the way Play reports it.
+     */
+    @Test
+    fun aPurchaseAfterASetupTimeoutIsReportedThroughTheFreshClientsListenerAndReachesTheApp() {
+        client.start(RuntimeEnvironment.getApplication(), answers)
+        resumeActivity()
+        client.requestUserData()
+        val first = lib
+        idleFor(10_000)
+        assertEquals(listOf(false), answers.userData)
+        assertEquals(2, libraries.size)
+        val fresh = lib
+        assertTrue(fresh !== first)
+
+        client.purchase(Skus.YEARLY)
+        fresh.setups.single()(result(BillingResponseCode.OK))
+        idle()
+        assertEquals(listOf("tok-y"), fresh.launches)
+        assertTrue(first.launches.isEmpty())
+        assertTrue(answers.purchases.isEmpty())
+
+        fresh.updates.onPurchasesUpdated(result(BillingResponseCode.OK), mutableListOf(boughtPurchase("t2")))
+        idle()
+        assertEquals("the purchase Play reported through the fresh client never reached the app", 1, answers.purchases.size)
+        assertEquals(PurchaseResult.SUCCESSFUL, answers.purchases.single().first)
+        assertEquals("t2", answers.purchases.single().second?.receiptId)
+        assertEquals(listOf("t2"), fresh.acked)
+        assertTrue(first.acked.isEmpty())
+        assertTrue(answers.offMain.toString(), answers.offMain.isEmpty())
     }
 
     /** Ten seconds by the clock, not by the constant: a longer wait would leave the screen on "checking". */
