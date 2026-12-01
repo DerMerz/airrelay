@@ -3,7 +3,8 @@
 #
 #   tools/build_release.sh [amazon|play]     (default: amazon)
 #
-# Both stores: the source must be a clean commit (no changed or untracked file) tagged
+# Both stores: the source must be a clean commit (no changed or untracked file, every submodule at
+# its recorded commit, untouched or exactly as the build's own patches leave it) tagged
 # v<versionName>, and that tag must be on origin pointing at the same commit. The GPL source of
 # a store version is exactly that public tag. There is no switch around this check.
 #
@@ -48,12 +49,72 @@ if [ -z "$VERSION_NAME" ]; then
     echo "FAIL: no versionName in receiver/build.gradle.kts" >&2
     exit 1
 fi
-dirty="$(git status --porcelain -- . ':!receiver/src/main/cpp/third_party')"
+# Submodules are left out here and checked below, one rule for every state they can be in.
+dirty="$(git status --porcelain --ignore-submodules=all -- .)"
 if [ -n "$dirty" ]; then
     echo "FAIL: uncommitted changes; a store build comes from a clean, tagged commit" >&2
     echo "$dirty" >&2
     exit 1
 fi
+# The native sources (UxPlay and the rest of receiver/src/main/cpp/third_party) are submodules,
+# and the GPL source of a store version is the tag: each one must be checked out at exactly the
+# commit the tag records.
+# "+" (initialised, at another commit) and "U" (conflict) in `git submodule status` stop the build.
+# "-" (never initialised in .git/config) is allowed: on the development machine every submodule is
+# a clone of its own that was never registered, and for those "-" prints the recorded commit, not
+# the one checked out, so it proves nothing either way (a checkout at another commit also shows
+# "-", tested 01.12.2026). What decides is the direct comparison after it, which holds in every
+# state: the directory is a checkout of its own, its HEAD is the recorded commit, and its files are
+# either untouched or exactly what the build's own patches make of them before every native build
+# (receiver/src/main/cpp/patches/<name>/*.patch, task applyUxplayPatches).
+if ! substatus="$(git submodule status)"; then
+    echo "FAIL: git submodule status failed; the submodules cannot be checked" >&2
+    exit 1
+fi
+if off="$(grep -E '^[+U]' <<<"$substatus")"; then
+    echo "FAIL: submodule off its recorded commit (git submodule update):" >&2
+    echo "$off" >&2
+    exit 1
+fi
+while read -r _ type recorded path; do
+    [ "$type" = commit ] || continue
+    # without a .git of its own, git -C would answer for this repository instead
+    if [ ! -e "$path/.git" ] || [ -n "$(git -C "$path" rev-parse --show-prefix 2>/dev/null || echo none)" ]; then
+        echo "FAIL: submodule $path is not checked out (git submodule update --init)" >&2
+        exit 1
+    fi
+    actual="$(git -C "$path" rev-parse HEAD)"
+    if [ "$actual" != "$recorded" ]; then
+        echo "FAIL: submodule $path is at $actual, but the tag records $recorded" >&2
+        exit 1
+    fi
+    # Either untouched, or exactly the recorded commit with the build's patches applied the way
+    # applyUxplayPatches applies them (sorted, --unidiff-zero). Built in a separate index, so
+    # neither the submodule nor its own index is changed by the check.
+    if [ -n "$(git -C "$path" status --porcelain --untracked-files=all)" ]; then
+        expected="$(mktemp -d)"
+        export GIT_INDEX_FILE="$expected/index"
+        same=no
+        if git -C "$path" read-tree HEAD; then
+            same=yes
+            for patch in "$PWD/receiver/src/main/cpp/patches/$(basename "$path")"/*.patch; do
+                [ -f "$patch" ] || continue
+                git -C "$path" apply --cached --unidiff-zero "$patch" || same=no
+            done
+            git -C "$path" update-index -q --refresh || true
+            git -C "$path" diff --quiet || same=no
+            [ -z "$(git -C "$path" ls-files --others --exclude-standard)" ] || same=no
+        fi
+        unset GIT_INDEX_FILE
+        rm -f "$expected/index"
+        rmdir "$expected"
+        if [ "$same" != yes ]; then
+            echo "FAIL: submodule $path differs from its recorded commit with the build's patches applied" >&2
+            git -C "$path" status --porcelain --untracked-files=all >&2
+            exit 1
+        fi
+    fi
+done < <(git ls-tree -r HEAD)
 head="$(git rev-parse HEAD)"
 tags="$(git tag --points-at HEAD)"
 if ! grep -qxF "$TAG" <<<"$tags"; then

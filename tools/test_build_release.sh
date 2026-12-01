@@ -38,6 +38,24 @@ BOTH_HELPERS="lib/armeabi-v7a/libairrelay_playfair.so\nlib/arm64-v8a/libairrelay
 
 failures=0
 
+# A stand-in for UxPlay: commit 1 on main is what the release records, commit 2 on "later" is a
+# newer one. The patch rewrites lib/raop.c, like the build's own patches do before a native build.
+SUB=receiver/src/main/cpp/third_party/UxPlay
+SUBSRC="$SCRATCH/uxplay-src"
+git init -q -b main "$SUBSRC"
+mkdir -p "$SUBSRC/lib"
+echo "int raop = 1;" > "$SUBSRC/lib/raop.c"
+echo "UxPlay" > "$SUBSRC/README.md"
+git -C "$SUBSRC" add -A
+git -C "$SUBSRC" commit -q -m "uxplay 1"
+SUB_RECORDED="$(git -C "$SUBSRC" rev-parse HEAD)"
+git -C "$SUBSRC" checkout -q -b later
+echo "int raop = 3;" > "$SUBSRC/lib/raop.c"
+git -C "$SUBSRC" commit -q -am "uxplay 2"
+SUB_OTHER="$(git -C "$SUBSRC" rev-parse HEAD)"
+git -C "$SUBSRC" checkout -q main
+PATCHED_RAOP="int raop = 2;"
+
 stub() {
     local path="$1" output="$2" rc="${3:-0}"
     mkdir -p "$(dirname "$path")"
@@ -45,8 +63,9 @@ stub() {
     chmod +x "$path"
 }
 
-# A clean commit tagged v0.1.5, tag and branch pushed to origin. Gradle is a stand-in that only
-# writes down how it was called (outside the repository, so the tree stays clean).
+# A clean commit tagged v0.1.5, tag and branch pushed to origin, UxPlay as an initialised
+# submodule at its recorded commit. Gradle is a stand-in that only writes down how it was called
+# (outside the repository, so the tree stays clean).
 make_repo() {
     rm -rf "$REPO" "$ORIGIN" "$SCRATCH/store" "$FAKE/gradle.log"
     git init -q --bare "$ORIGIN"
@@ -58,7 +77,11 @@ make_repo() {
         "$FAKE/gradle.log" > "$REPO/gradlew"
     chmod +x "$REPO/gradlew"
     printf 'build/\n' > "$REPO/.gitignore"
+    mkdir -p "$REPO/receiver/src/main/cpp/patches/UxPlay"
+    printf 'diff --git a/lib/raop.c b/lib/raop.c\n--- a/lib/raop.c\n+++ b/lib/raop.c\n@@ -1 +1 @@\n-int raop = 1;\n+%s\n' \
+        "$PATCHED_RAOP" > "$REPO/receiver/src/main/cpp/patches/UxPlay/0001-test.patch"
     git -C "$REPO" init -q
+    git -C "$REPO" -c protocol.file.allow=always submodule add -q "$SUBSRC" "$SUB"
     git -C "$REPO" add -A
     git -C "$REPO" commit -q -m "release 0.1.5"
     git -C "$REPO" tag v0.1.5
@@ -211,6 +234,99 @@ echo "// later" >> "$REPO/receiver/build.gradle.kts"
 git -C "$REPO" commit -q -am "after the release"
 # shellcheck disable=SC2046
 expect_fail "no switch skips the source check" play "HEAD is not tagged v0.1.5" no $(all_keys) AIRRELAY_ALLOW_UNTAGGED=1
+
+# --- source: submodules at the commit the tag records (B2, 01.12.2026) -------------------------
+# The GPL source of a store version is the tag, the native sources are submodules. On the
+# development machine they are clones of their own that were never initialised ("-" in
+# git submodule status), and "-" hides a checkout at another commit, so both states are covered.
+
+# the state of the case is what git submodule status shows, checked, not assumed
+shows() {
+    local state
+    state="$(git -C "$REPO" submodule status)"
+    if [ "${state:0:1}" != "$1" ]; then
+        echo "FAIL test setup: git submodule status shows '${state:0:1}', expected '$1'" >&2
+        failures=$((failures + 1))
+    fi
+}
+uninit() { git -C "$REPO" config --remove-section "submodule.$SUB"; }
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+
+    setup "$GOOD_APK"
+    git -C "$REPO/$SUB" checkout -q "$SUB_OTHER"
+    shows +
+    # shellcheck disable=SC2086
+    expect_fail "$store: initialised submodule at another commit (+) refused" "$store" \
+        "submodule off its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    uninit
+    git -C "$REPO/$SUB" checkout -q "$SUB_OTHER"
+    shows -
+    # shellcheck disable=SC2086
+    expect_fail "$store: uninitialised submodule at another commit (-) refused" "$store" \
+        "but the tag records $SUB_RECORDED" no $keys
+
+    setup "$GOOD_APK"
+    git -C "$REPO" submodule deinit -q "$SUB"
+    # shellcheck disable=SC2086
+    expect_fail "$store: submodule not checked out refused" "$store" "submodule $SUB is not checked out" no $keys
+
+    setup "$GOOD_APK"
+    echo "changed" >> "$REPO/$SUB/README.md"
+    # shellcheck disable=SC2086
+    expect_fail "$store: submodule file outside the patches changed refused" "$store" \
+        "differs from its recorded commit with the build's patches applied" no $keys
+
+    setup "$GOOD_APK"
+    echo "int raop = 4;" > "$REPO/$SUB/lib/raop.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: patched file changed beyond its patch refused" "$store" \
+        "differs from its recorded commit with the build's patches applied" no $keys
+
+    setup "$GOOD_APK"
+    echo "extra" > "$REPO/$SUB/lib/extra.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: untracked file in the submodule refused" "$store" "differs from its recorded commit with the build's patches applied" no $keys
+
+    setup "$GOOD_APK"
+    echo "notes" > "$REPO/receiver/src/main/cpp/third_party/notes.txt"
+    # shellcheck disable=SC2086
+    expect_fail "$store: untracked file in third_party outside a submodule refused" "$store" "uncommitted changes" no $keys
+done
+
+# Positive controls: untouched, or exactly as the patches leave it, initialised and (as on the
+# development machine) never initialised. Without them the refusals above could pass for a script that refuses
+# every submodule.
+setup "$GOOD_APK"
+echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+# shellcheck disable=SC2046
+expect_ok "play: submodule at its commit, only the patched file changed" play \
+    ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
+setup "$GOOD_APK"
+uninit
+echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+shows -
+# shellcheck disable=SC2046
+expect_ok "play: uninitialised submodule (-) at its commit, only the patched file changed" play \
+    ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
+setup "$GOOD_APK"
+uninit
+shows -
+expect_ok "amazon: uninitialised submodule (-) at its commit, untouched" amazon \
+    ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+
+setup "$GOOD_APK"
+uninit
+echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+shows -
+expect_ok "amazon: uninitialised submodule (-) at its commit, only the patched file changed" amazon \
+    ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
 
 # --- play ------------------------------------------------------------------------------------
 
