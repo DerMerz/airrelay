@@ -10,6 +10,8 @@ import android.app.Application
 import android.os.Looper
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.Purchase
+import com.android.billingclient.api.PurchasesUpdatedListener
 import de.merzkevin.airrelay.core.PurchaseResult
 import de.merzkevin.airrelay.core.ReceiptInfo
 import de.merzkevin.airrelay.core.Skus
@@ -24,14 +26,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.lang.reflect.Modifier
 import java.time.Duration
+import java.util.IdentityHashMap
 
 /**
  * The adapter around the real Google Play Billing Library, built with the real library on a
  * device without Play (Robolectric): the builder must accept our setup (purchase listener and
  * pending purchases, both of which it refuses to build without), every call made while not
  * connected must come back with a failure instead of hanging or throwing, and the app's own
- * client built the production way must report "store not reachable" within ten seconds.
+ * client built the production way must report "store not reachable" within ten seconds, and a
+ * purchase the library reports through the listener it was built with must reach the app.
  * What Play answers on a real device is not checked here (see README, real-device checks).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -88,6 +93,42 @@ class PlayBillingLibraryTest {
         lib.endConnection()
     }
 
+    /**
+     * The purchase listener the real BillingClient was built with is the only way a finished
+     * purchase reaches the app: Play calls it when the purchase dialog closes, and for a pending
+     * purchase that completes later. Built with any other listener, every test of the logic stays
+     * green while a paying customer never gets Pro, the purchase is never acknowledged and Play
+     * refunds it after three days. So the client is built the production way (no fake), the
+     * listener is taken out of the BillingClient object it built, and a purchase is reported
+     * through it, the way Play reports one.
+     */
+    @Test
+    fun aPurchaseReportedThroughTheRealLibrarysListenerReachesTheApp() {
+        val purchases = ArrayList<Pair<PurchaseResult, ReceiptInfo?>>()
+        val listener = object : StoreClient.Listener {
+            override fun onUserData(ok: Boolean) = Unit
+            override fun onProducts(ok: Boolean, prices: Map<String, String>, trials: Map<String, String>, unavailable: Set<String>) = Unit
+            override fun onReceipts(ok: Boolean, page: List<ReceiptInfo>, hasMore: Boolean) = Unit
+            override fun onPurchase(result: PurchaseResult, receipt: ReceiptInfo?) { purchases += result to receipt }
+        }
+        val client = PlayStoreClient()
+        client.start(app, listener)
+
+        val held = listenersHeldByTheLibrary(client)
+        assertEquals("purchase listeners held by the BillingClient: $held", 1, held.size)
+        val bought = Purchase(
+            """{"purchaseToken":"t1","productIds":["de.merzkevin.airrelay.pro"],"purchaseState":0,"acknowledged":false}""",
+            "",
+        )
+        held.single().onPurchasesUpdated(BillingResult.newBuilder().setResponseCode(BillingResponseCode.OK).build(), mutableListOf(bought))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("the purchase Play reported never reached the app", 1, purchases.size)
+        assertEquals(PurchaseResult.SUCCESSFUL, purchases.single().first)
+        assertEquals("t1", purchases.single().second?.receiptId)
+        assertEquals("de.merzkevin.airrelay.pro", purchases.single().second?.sku)
+    }
+
     /** The production constructor end to end: whatever the library does without Play, the app hears "no" in time. */
     @Test
     fun theProductionClientReportsNotReachableWithinTenSeconds() {
@@ -112,5 +153,36 @@ class PlayBillingLibraryTest {
         assertEquals(1, purchases.size)
         assertNotEquals(PurchaseResult.SUCCESSFUL, purchases.single())
         assertNotNull(shown)
+    }
+
+    private companion object {
+        /**
+         * Every [PurchasesUpdatedListener] a field of a billing library object holds, reached
+         * from [root] through the app's and the library's own objects. Found by identity, not by
+         * field name: the library's names are obfuscated and change between releases. A library
+         * that keeps the listener somewhere this walk does not reach makes the test fail, never pass.
+         */
+        fun listenersHeldByTheLibrary(root: Any): List<PurchasesUpdatedListener> {
+            fun library(c: Class<*>) =
+                c.name.startsWith("com.android.billingclient.") || c.name.startsWith("com.google.android.gms.internal.play_billing.")
+            fun ours(c: Class<*>) = c.name.startsWith("de.merzkevin.")
+            val seen = IdentityHashMap<Any, Unit>()
+            val found = IdentityHashMap<PurchasesUpdatedListener, Unit>()
+            fun walk(o: Any, depth: Int) {
+                if (depth > 12 || seen.put(o, Unit) != null) return
+                generateSequence<Class<*>>(o.javaClass) { it.superclass }
+                    .takeWhile { library(it) || ours(it) }
+                    .flatMap { it.declaredFields.asSequence() }
+                    .filter { !Modifier.isStatic(it.modifiers) && !it.type.isPrimitive }
+                    .forEach { f ->
+                        f.isAccessible = true
+                        val v = f.get(o) ?: return@forEach
+                        if (library(o.javaClass) && v is PurchasesUpdatedListener) found[v] = Unit
+                        if (library(v.javaClass) || ours(v.javaClass)) walk(v, depth + 1)
+                    }
+            }
+            walk(root, 0)
+            return found.keys.toList()
+        }
     }
 }
