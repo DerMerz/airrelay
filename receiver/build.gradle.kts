@@ -31,6 +31,21 @@ if (requireUploadKey && !uploadKeyReady) {
     throw GradleException("upload key not available: $uploadStore / AIRRELAY_UPLOAD_KEYSTORE_PASSWORD")
 }
 
+// Play: a release is never signed with the debug key (T-AIRRELAY-PLAY review, point 3). Without
+// the upload key the build stops as soon as a Play release APK or bundle is to be packaged, also
+// without AIRRELAY_REQUIRE_UPLOAD_KEY and also from an IDE. The Amazon release keeps the debug
+// fallback for measurements on a stick; tools/build_release.sh refuses that one for the store.
+// tools/test_play_signing.sh checks both ways; GuardsExistTest fails if this block disappears.
+val playReleasePackaging = setOf("packagePlayRelease", "packagePlayReleaseBundle", "signPlayReleaseBundle")
+gradle.taskGraph.whenReady {
+    val packaging = allTasks.filter { it.project == project && it.name in playReleasePackaging }
+    if (packaging.isNotEmpty() && !uploadKeyReady) {
+        throw GradleException("Play release without the upload key (${packaging.joinToString { it.name }}): " +
+            "it would be signed with the debug key. Set AIRRELAY_UPLOAD_KEYSTORE and " +
+            "AIRRELAY_UPLOAD_KEYSTORE_PASSWORD (or storeFile/storePassword in local.properties).")
+    }
+}
+
 android {
     namespace = "de.merzkevin.airrelay"
     compileSdk = 36

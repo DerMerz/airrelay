@@ -298,4 +298,24 @@ class GuardsExistTest {
             Regex("package\\\$\\{variant\\}.*?dependsOn\\(\"test\\\$\\{variant\\}UnitTest\"\\)", RegexOption.DOT_MATCHES_ALL)
                 .containsMatchIn(gradle))
     }
+
+    /** A Play release is never signed with the debug key; the stop and its test must both stay. */
+    @Test fun playReleaseNeverFallsBackToTheDebugKey() {
+        val gradle = File(moduleDir, "build.gradle.kts").readText()
+        assertTrue("the Play release stop is gone from build.gradle.kts",
+            gradle.contains("val playReleasePackaging = setOf(\"packagePlayRelease\", \"packagePlayReleaseBundle\", \"signPlayReleaseBundle\")"))
+        assertTrue("the Play release stop no longer throws without the upload key",
+            Regex("gradle\\.taskGraph\\.whenReady \\{.*?if \\(packaging\\.isNotEmpty\\(\\) && !uploadKeyReady\\) \\{\\s*throw GradleException",
+                RegexOption.DOT_MATCHES_ALL).containsMatchIn(gradle))
+        val script = File(moduleDir.parentFile, "tools/test_play_signing.sh")
+        assertTrue("tools/test_play_signing.sh is gone", script.exists())
+        val t = script.readText()
+        for (w in listOf("play release apk without key stops", "play release bundle without key stops",
+                         "amazon release without key goes on", "play release with key goes on", "[ \$checks -eq 8 ]")) {
+            assertTrue("test_play_signing.sh lost \"$w\"", t.contains(w))
+        }
+        val release = File(moduleDir.parentFile, "tools/build_release.sh").readText()
+        assertTrue("build_release.sh no longer requires the upload key for Play", release.contains("export AIRRELAY_REQUIRE_UPLOAD_KEY=1"))
+        assertFalse("build_release.sh takes the certificate from the environment again", release.contains("AIRRELAY_UPLOAD_CERT_SHA256"))
+    }
 }
