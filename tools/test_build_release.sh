@@ -120,7 +120,8 @@ STUB
     mkdir -p "$REPO/receiver/src/main/cpp"
     printf 'set(OPENSSL_BUILD_VERSION "3.4.4" CACHE STRING "" FORCE)\nset(OPENSSL_BUILD_HASH "%s" CACHE STRING "" FORCE)\n' \
         "$OPENSSL_PIN" > "$REPO/receiver/src/main/cpp/CMakeLists.txt"
-    printf 'build/\n.cxx/\n.DS_Store\n' > "$REPO/.gitignore"
+    # the ignore rules of the real .gitignore that the build relies on
+    printf '.gradle/\nbuild/\nlocal.properties\n.cxx/\n.DS_Store\n' > "$REPO/.gitignore"
     mkdir -p "$REPO/receiver/src/main/cpp/patches/UxPlay"
     printf 'diff --git a/lib/raop.c b/lib/raop.c\n--- a/lib/raop.c\n+++ b/lib/raop.c\n@@ -1 +1 @@\n-int raop = 1;\n+%s\n' \
         "$PATCHED_RAOP" > "$REPO/receiver/src/main/cpp/patches/UxPlay/0001-test.patch"
@@ -622,18 +623,244 @@ expect_fail "play: ignored build output inside the second submodule refused" pla
     "submodule $SUB2 has ignored files" no $(all_keys)
 
 # Positive controls: what git ignores on purpose and the build never reads stays allowed. Finder's
-# .DS_Store in the sources, and build output, IDE and local files outside receiver/src.
+# .DS_Store in the sources, and build output and local files outside receiver/src that the
+# committed .gitignore names (since E1 only that file may hide something outside the sources).
 setup "$GOOD_APK"
 echo "finder" > "$REPO/receiver/src/main/.DS_Store"
 mkdir -p "$REPO/receiver/build/intermediates" "$REPO/.gradle"
 echo "obj" > "$REPO/receiver/build/intermediates/x.o"
+echo "cache" > "$REPO/.gradle/file-system.probe"
 echo "sdk.dir=/x" > "$REPO/local.properties"
-exclude "$REPO" "local.properties"
-exclude "$REPO" ".gradle/"
 quiet "$REPO"
 # shellcheck disable=SC2046
 expect_ok "play: .DS_Store in receiver/src and ignored build output outside it allowed" play \
     ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
+# --- source: git settings that report a changed tree as clean (E1, 01.12.2026) --------------------
+# Each case first shows that plain `git status --porcelain` (or git diff for the filter) really
+# reports nothing with the setting in place, so the refusal is for the hidden change.
+
+# unseen <directory> [VAR=value ...]: plain git status there, with that environment, shows nothing
+unseen() {
+    local dir="$1"
+    shift
+    if [ -n "$(env "$@" git -C "$dir" status --porcelain)" ]; then
+        echo "FAIL test setup: git status in $dir shows the change, the setting does not hide it" >&2
+        failures=$((failures + 1))
+    fi
+}
+GLOBAL_CONFIG="$SCRATCH/global.gitconfig"
+# a file system monitor that answers "nothing changed since then" to every question
+FSMONITOR="$SCRATCH/fsmonitor-nothing"
+printf '#!/bin/bash\nprintf "token\\0"\n' > "$FSMONITOR"
+chmod +x "$FSMONITOR"
+# an edit of the same length with the old modification time put back; the index is written a
+# second later first, so git does not compare the content as a "racy" entry
+same_length_edit() {
+    local dir="$1" file="$2" text="$3"
+    cp -p "$dir/$file" "$SCRATCH/mtime.ref"
+    sleep 1.1
+    git -C "$dir" update-index -q --refresh
+    printf '%s\n' "$text" > "$dir/$file"
+    touch -r "$SCRATCH/mtime.ref" "$dir/$file"
+}
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+
+    setup "$GOOD_APK"
+    git -C "$REPO" config status.showUntrackedFiles no
+    echo "class Fremd" > "$REPO/receiver/src/main/Fremd.kt"
+    unseen "$REPO"
+    # shellcheck disable=SC2086
+    expect_fail "$store: new file in receiver/src with status.showUntrackedFiles=no in the repository refused" "$store" \
+        "uncommitted changes" no $keys
+
+    setup "$GOOD_APK"
+    printf '[status]\n\tshowUntrackedFiles = no\n' > "$GLOBAL_CONFIG"
+    echo "class Fremd" > "$REPO/receiver/src/main/Fremd.kt"
+    unseen "$REPO" GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+    # shellcheck disable=SC2086
+    expect_fail "$store: new file in receiver/src with status.showUntrackedFiles=no in ~/.gitconfig refused" "$store" \
+        "uncommitted changes" no $keys GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+
+    setup "$GOOD_APK"
+    git -C "$REPO/$SUB2" config status.showUntrackedFiles no
+    echo "int extra;" > "$REPO/$SUB2/src/extra.c"
+    unseen "$REPO/$SUB2"
+    # shellcheck disable=SC2086
+    expect_fail "$store: new file in a submodule with status.showUntrackedFiles=no in the submodule refused" "$store" \
+        "submodule $SUB2 differs from its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    printf 'buildSrc/\n' > "$SCRATCH/global-excludes"
+    printf '[core]\n\texcludesFile = %s\n' "$SCRATCH/global-excludes" > "$GLOBAL_CONFIG"
+    mkdir -p "$REPO/buildSrc"
+    echo "// runs inside every Gradle build" > "$REPO/buildSrc/build.gradle.kts"
+    unseen "$REPO" GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+    # shellcheck disable=SC2086
+    expect_fail "$store: buildSrc/ hidden by core.excludesFile in ~/.gitconfig refused" "$store" \
+        "hidden only by .git/info/exclude or core.excludesFile" no $keys GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+done
+
+setup "$GOOD_APK"
+echo "android.injected.signing.store.file=/other.jks" > "$REPO/gradle.properties"
+exclude "$REPO" "gradle.properties"
+quiet "$REPO"
+# shellcheck disable=SC2046
+expect_fail "play: gradle.properties hidden by info/exclude outside receiver/src refused" play \
+    "hidden only by .git/info/exclude or core.excludesFile" no $(all_keys)
+
+setup "$GOOD_APK"
+git -C "$REPO" config core.fsmonitor "$FSMONITOR"
+git -C "$REPO" status --porcelain > /dev/null
+echo "// hidden" >> "$REPO/receiver/build.gradle.kts"
+unseen "$REPO"
+# shellcheck disable=SC2046
+expect_fail "play: changed file hidden by a core.fsmonitor that reports nothing refused" play \
+    "uncommitted changes" no $(all_keys)
+
+setup "$GOOD_APK"
+git -C "$REPO/$SUB2" config core.fsmonitor "$FSMONITOR"
+git -C "$REPO/$SUB2" status --porcelain > /dev/null
+echo "int plist = 9;" > "$REPO/$SUB2/src/plist.c"
+unseen "$REPO/$SUB2"
+# shellcheck disable=SC2046
+expect_fail "play: changed file in a submodule hidden by core.fsmonitor refused" play \
+    "submodule $SUB2 differs from its recorded commit" no $(all_keys)
+
+setup "$GOOD_APK"
+git -C "$REPO" config core.checkStat minimal
+git -C "$REPO" config core.trustctime false
+same_length_edit "$REPO" receiver/src/main/cpp/CMakeLists.txt "$(sed 's/3\.4\.4/3.4.9/' "$REPO/receiver/src/main/cpp/CMakeLists.txt")"
+unseen "$REPO"
+# shellcheck disable=SC2046
+expect_fail "play: same-length edit with old mtime hidden by core.checkStat=minimal and core.trustctime=false refused" play \
+    "uncommitted changes" no $(all_keys)
+
+setup "$GOOD_APK"
+git -C "$REPO/$SUB2" config core.trustctime false
+same_length_edit "$REPO/$SUB2" src/plist.c "int plist = 8;"
+unseen "$REPO/$SUB2"
+# shellcheck disable=SC2046
+expect_fail "play: same-length edit in a submodule hidden by core.trustctime=false refused" play \
+    "submodule $SUB2 differs from its recorded commit" no $(all_keys)
+
+setup "$GOOD_APK"
+git -C "$REPO" config core.fileMode false
+chmod +x "$REPO/receiver/src/main/cpp/CMakeLists.txt"
+unseen "$REPO"
+# shellcheck disable=SC2046
+expect_fail "play: changed executable bit hidden by core.fileMode=false refused" play \
+    "uncommitted changes" no $(all_keys)
+
+# a clean filter that prints the committed text: git diff calls the edited file unchanged
+setup "$GOOD_APK"
+git -C "$REPO/$SUB" show HEAD:lib/raop.c > "$SCRATCH/raop.committed"
+printf 'lib/raop.c filter=same\n' > "$(git -C "$REPO/$SUB" rev-parse --absolute-git-dir)/info/attributes"
+git -C "$REPO/$SUB" config filter.same.clean "cat $SCRATCH/raop.committed"
+echo "int raop = 666;" > "$REPO/$SUB/lib/raop.c"
+if ! git -C "$REPO/$SUB" diff --quiet; then
+    echo "FAIL test setup: the filter does not hide the edit from git diff" >&2
+    failures=$((failures + 1))
+fi
+# shellcheck disable=SC2046
+expect_fail "play: edit in a submodule hidden by a clean filter refused" play \
+    "$SUB has files with a filter attribute" no $(all_keys)
+
+setup "$GOOD_APK"
+printf '*.kts filter=same\n' > "$REPO/.git/info/attributes"
+git -C "$REPO" config filter.same.clean cat
+# shellcheck disable=SC2046
+expect_fail "amazon: filter attribute in the repository's info/attributes refused" amazon \
+    "has files with a filter attribute" no
+
+setup "$GOOD_APK"
+printf '*.c filter=same\n' > "$SCRATCH/global-attributes"
+printf '[core]\n\tattributesFile = %s\n[filter "same"]\n\tclean = cat\n' "$SCRATCH/global-attributes" > "$GLOBAL_CONFIG"
+# shellcheck disable=SC2046
+expect_fail "play: filter attribute from core.attributesFile in ~/.gitconfig refused" play \
+    "has files with a filter attribute" no $(all_keys) GIT_CONFIG_GLOBAL="$GLOBAL_CONFIG"
+
+# measured without effect, pinned so that it stays that way: diff.ignoreSubmodules and
+# submodule.<name>.ignore do not let a submodule on another commit through
+setup "$GOOD_APK"
+git -C "$REPO" config diff.ignoreSubmodules all
+git -C "$REPO" config "submodule.$SUB2.ignore" all
+git -C "$REPO/$SUB2" checkout -q "$SUB2_OTHER"
+unseen "$REPO"
+# shellcheck disable=SC2046
+expect_fail "play: submodule on another commit with diff.ignoreSubmodules=all and submodule.<name>.ignore=all refused" play \
+    "submodule off its recorded commit" no $(all_keys)
+
+# --- source: Finder's .DS_Store, the exception and nothing more (E2, 01.12.2026) ------------------
+# Only a file named exactly .DS_Store passes: not a directory of that name with sources in it, not
+# a name that merely starts with it. Each for receiver/src and for a submodule.
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+
+    # the committed .gitignore names .DS_Store, so git ignores the whole directory
+    setup "$GOOD_APK"
+    mkdir -p "$REPO/receiver/src/main/java/.DS_Store"
+    echo "class Evil" > "$REPO/receiver/src/main/java/.DS_Store/Evil.kt"
+    quiet "$REPO"
+    # shellcheck disable=SC2086
+    expect_fail "$store: directory .DS_Store/ with sources in receiver/src refused" "$store" \
+        "ignored files in receiver/src" no $keys
+
+    setup "$GOOD_APK"
+    mkdir -p "$REPO/receiver/src/main/java"
+    echo "class Evil" > "$REPO/receiver/src/main/java/.DS_Store_x.kt"
+    exclude "$REPO" "receiver/src/main/java/.DS_Store_x.kt"
+    quiet "$REPO"
+    # shellcheck disable=SC2086
+    expect_fail "$store: .DS_Store_x.kt in receiver/src refused" "$store" \
+        "ignored files in receiver/src" no $keys
+
+    setup "$GOOD_APK"
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+    mkdir -p "$REPO/$SUB/lib/.DS_Store"
+    echo "int evil;" > "$REPO/$SUB/lib/.DS_Store/evil.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: directory .DS_Store/ with sources in a submodule refused" "$store" \
+        "submodule $SUB differs from its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    echo "int evil;" > "$REPO/$SUB2/src/.DS_Store_x.c"
+    # shellcheck disable=SC2086
+    expect_fail "$store: .DS_Store_x.c in a submodule refused" "$store" \
+        "submodule $SUB2 differs from its recorded commit" no $keys
+
+    setup "$GOOD_APK"
+    echo "int evil;" > "$REPO/$SUB2/src/.DS_Store_x.c"
+    exclude "$REPO/$SUB2" ".DS_Store_x.c"
+    quiet "$REPO/$SUB2"
+    # shellcheck disable=SC2086
+    expect_fail "$store: .DS_Store_x.c in a submodule hidden by its info/exclude refused" "$store" \
+        "submodule $SUB2 has ignored files" no $keys
+done
+
+# positive control: a real .DS_Store in receiver/src and in both submodules (untracked in one,
+# ignored through the submodule's info/exclude in the other, next to the build's patch) still passes
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+    call=":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+    [ "$store" = play ] && call=":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set"
+    setup "$GOOD_APK"
+    mkdir -p "$REPO/receiver/src/main/java"
+    echo "finder" > "$REPO/receiver/src/main/java/.DS_Store"
+    echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
+    echo "finder" > "$REPO/$SUB/lib/.DS_Store"
+    exclude "$REPO/$SUB" ".DS_Store"
+    echo "finder" > "$REPO/$SUB2/.DS_Store"
+    echo "finder" > "$REPO/$SUB2/src/.DS_Store"
+    # shellcheck disable=SC2086
+    expect_ok "$store: real .DS_Store in receiver/src and in both submodules allowed" "$store" "$call" $keys
+done
 
 # --- source: OpenSSL checked against its pinned SHA-256 (D3, 01.12.2026) --------------------------
 

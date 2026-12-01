@@ -98,12 +98,38 @@ class BuildReleaseScriptTest {
                 "cmake: earlier OpenSSL build next to the pinned tarball reused",
                 "cmake: earlier OpenSSL build from another tarball refused",
                 "cmake: earlier OpenSSL build without its tarball refused",
-                "cmake: no SHA-256 pinned refused")) {
+                "cmake: no SHA-256 pinned refused",
+                // E1: git settings that report a changed tree as clean
+                "play: new file in receiver/src with status.showUntrackedFiles=no in the repository refused",
+                "play: new file in receiver/src with status.showUntrackedFiles=no in ~/.gitconfig refused",
+                "amazon: new file in receiver/src with status.showUntrackedFiles=no in ~/.gitconfig refused",
+                "play: new file in a submodule with status.showUntrackedFiles=no in the submodule refused",
+                "play: buildSrc/ hidden by core.excludesFile in ~/.gitconfig refused",
+                "play: gradle.properties hidden by info/exclude outside receiver/src refused",
+                "play: changed file hidden by a core.fsmonitor that reports nothing refused",
+                "play: changed file in a submodule hidden by core.fsmonitor refused",
+                "play: same-length edit with old mtime hidden by core.checkStat=minimal and core.trustctime=false refused",
+                "play: same-length edit in a submodule hidden by core.trustctime=false refused",
+                "play: changed executable bit hidden by core.fileMode=false refused",
+                "play: edit in a submodule hidden by a clean filter refused",
+                "amazon: filter attribute in the repository's info/attributes refused",
+                "play: filter attribute from core.attributesFile in ~/.gitconfig refused",
+                "play: submodule on another commit with diff.ignoreSubmodules=all and submodule.<name>.ignore=all refused",
+                // E2: Finder's .DS_Store passes only as a file of exactly that name
+                "play: directory .DS_Store/ with sources in receiver/src refused",
+                "play: .DS_Store_x.kt in receiver/src refused",
+                "play: directory .DS_Store/ with sources in a submodule refused",
+                "play: .DS_Store_x.c in a submodule refused",
+                "play: .DS_Store_x.c in a submodule hidden by its info/exclude refused",
+                "amazon: directory .DS_Store/ with sources in receiver/src refused",
+                "amazon: directory .DS_Store/ with sources in a submodule refused",
+                "play: real .DS_Store in receiver/src and in both submodules allowed",
+                "amazon: real .DS_Store in receiver/src and in both submodules allowed")) {
             assertTrue("check '$name' is gone", out.contains("ok   $name"))
         }
     }
 
     private companion object {
-        const val CHECKS = 110
+        const val CHECKS = 140
     }
 }
