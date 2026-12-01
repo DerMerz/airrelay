@@ -15,7 +15,9 @@ import java.util.concurrent.TimeUnit
  * The store build script (tools/build_release.sh play|amazon) refuses a debug or foreign
  * signature, a missing key, an unknown store, an App Tester file or a missing Amazon key in
  * the Amazon APK, and every build that does not come from a clean commit tagged
- * v<versionName> on origin, with every submodule at the commit that tag records. The certificate it expects is fixed in the script, nothing in the
+ * v<versionName> on origin, with every submodule at the commit that tag records, nothing hidden by
+ * index flags or ignore rules, and OpenSSL built anew from the tarball with the pinned SHA-256. The
+ * certificate it expects is fixed in the script, nothing in the
  * environment replaces it. Its own checks (tools/test_build_release.sh: a throwaway git
  * repository with a local origin, stand-ins for Gradle and the signing tools, no network) run
  * with every unit test run, so packaging stops when one of them breaks. The number of checks
@@ -32,7 +34,7 @@ class BuildReleaseScriptTest {
             .redirectErrorStream(true)
             .start()
         val out = p.inputStream.bufferedReader().readText()
-        assertTrue("tools/test_build_release.sh did not finish", p.waitFor(180, TimeUnit.SECONDS))
+        assertTrue("tools/test_build_release.sh did not finish", p.waitFor(300, TimeUnit.SECONDS))
         assertEquals(out, 0, p.exitValue())
         assertTrue(out, out.contains("all checks passed"))
         assertEquals(out, CHECKS, out.lines().count { it.startsWith("ok   ") })
@@ -67,12 +69,37 @@ class BuildReleaseScriptTest {
                 "play: both submodules uninitialised (-) at their commits, only the patched file changed",
                 // C4: a refusal names the next step
                 "play: patched submodule differs, the refusal names the native patch step",
-                "play: second submodule changed, the refusal says it has no patches and what to undo")) {
+                "play: second submodule changed, the refusal says it has no patches and what to undo",
+                // D1: changes hidden by index flags, in the repository and in a submodule
+                "play: changed file in the repository hidden by skip-worktree refused",
+                "play: changed file in the repository hidden by assume-unchanged refused",
+                "play: changed file in the submodule hidden by skip-worktree refused",
+                "play: changed file in the submodule hidden by assume-unchanged refused",
+                "amazon: changed file in the submodule hidden by assume-unchanged refused",
+                "play: hidden change in the second submodule refused, the refusal names update-index",
+                // D4: files git ignores, in a submodule and in receiver/src
+                "play: file in UxPlay/lib hidden by the submodule's info/exclude refused",
+                "amazon: file in UxPlay/lib hidden by the submodule's info/exclude refused",
+                "play: file in receiver/src hidden by info/exclude refused",
+                "play: ignored build output inside the second submodule refused",
+                "play: .DS_Store in receiver/src and ignored build output outside it allowed",
+                // D3: OpenSSL only from the tarball with the pinned SHA-256
+                "play: earlier native build with another OpenSSL is removed, not reused",
+                "amazon: earlier native build with another OpenSSL is removed, not reused",
+                "play: OpenSSL tarball with another SHA-256 refused after the build",
+                "amazon: OpenSSL tarball with another SHA-256 refused after the build",
+                "play: no OpenSSL tarball for one ABI refused",
+                "play: CMakeLists.txt without the OpenSSL pin refused",
+                "CMakeLists.txt pins the published SHA-256 of OpenSSL 3.4.4",
+                "cmake: earlier OpenSSL build next to the pinned tarball reused",
+                "cmake: earlier OpenSSL build from another tarball refused",
+                "cmake: earlier OpenSSL build without its tarball refused",
+                "cmake: no SHA-256 pinned refused")) {
             assertTrue("check '$name' is gone", out.contains("ok   $name"))
         }
     }
 
     private companion object {
-        const val CHECKS = 75
+        const val CHECKS = 105
     }
 }

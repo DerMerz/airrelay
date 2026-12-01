@@ -49,11 +49,37 @@ if [ -z "$VERSION_NAME" ]; then
     echo "FAIL: no versionName in receiver/build.gradle.kts" >&2
     exit 1
 fi
+# A file marked skip-worktree (S in git ls-files -v) or assume-unchanged (a lower-case letter)
+# looks clean to git status whatever is in it, and the build packages what is in it. Neither flag
+# has a place in a release checkout, so every one of them stops the build; checked here for this
+# repository and below for every submodule (D1, 01.12.2026).
+hidden_by_flags() {
+    git -C "$1" ls-files -v | LC_ALL=C grep -E '^([[:lower:]]|S) ' | cut -c3- || true
+}
+refuse_hidden() {
+    echo "FAIL: $1 has files marked skip-worktree or assume-unchanged; git status does not show what is changed in them, the build would package it:" >&2
+    echo "$2" >&2
+    echo "next step: for each file listed, git -C $1 update-index --no-skip-worktree --no-assume-unchanged <datei>, then build again (git status then shows what is in it)" >&2
+    exit 1
+}
+hidden="$(hidden_by_flags .)"
+[ -z "$hidden" ] || refuse_hidden . "$hidden"
 # Submodules are left out here and checked below, one rule for every state they can be in.
 dirty="$(git status --porcelain --ignore-submodules=all -- .)"
 if [ -n "$dirty" ]; then
     echo "FAIL: uncommitted changes; a store build comes from a clean, tagged commit" >&2
     echo "$dirty" >&2
+    exit 1
+fi
+# An ignored file in the sources is compiled or packaged like a tracked one (Gradle and CMake read
+# the directories, not git), so one hidden through .git/info/exclude would ship unseen. Only
+# Finder's .DS_Store is allowed: .gitignore names it, and neither the compilers nor aapt read it.
+ignored_src="$(git status --porcelain --ignored=matching --untracked-files=all --ignore-submodules=all -- receiver/src \
+    | grep '^!! ' | cut -c4- | LC_ALL=C grep -vE '(^|/)\.DS_Store$' || true)"
+if [ -n "$ignored_src" ]; then
+    echo "FAIL: ignored files in receiver/src; the build would compile or package them although git does not show them:" >&2
+    echo "$ignored_src" >&2
+    echo "next step: move them out of receiver/src (or commit them if they belong to the app), and check .git/info/exclude, then build again" >&2
     exit 1
 fi
 # The native sources (UxPlay and the rest of receiver/src/main/cpp/third_party) are submodules,
@@ -86,6 +112,20 @@ while read -r _ type recorded path; do
     actual="$(git -C "$path" rev-parse HEAD)"
     if [ "$actual" != "$recorded" ]; then
         echo "FAIL: submodule $path is at $actual, but the tag records $recorded" >&2
+        exit 1
+    fi
+    hidden="$(hidden_by_flags "$path")"
+    [ -z "$hidden" ] || refuse_hidden "$path" "$hidden"
+    # An ignored file (.gitignore of the submodule, its info/exclude, the global excludes) is read
+    # by the native build like any other: CMakeLists.txt globs UxPlay/lib/*.c and *.h, and an
+    # #include finds a header there first. Neither the patches nor the build create files inside a
+    # submodule (the patches change existing files only, the build writes to receiver/.cxx and
+    # receiver/build), so there is no exception (D4, 01.12.2026).
+    ignored="$(git -C "$path" status --porcelain --ignored=matching --untracked-files=all | grep '^!! ' | cut -c4- || true)"
+    if [ -n "$ignored" ]; then
+        echo "FAIL: submodule $path has ignored files; the native build reads them although git does not show them:" >&2
+        echo "$ignored" >&2
+        echo "next step: remove them from $path (and the line in its .git/info/exclude that hides them), then build again" >&2
         exit 1
     fi
     # The submodule's own index must be the recorded commit as well. The native patch step
@@ -144,6 +184,37 @@ if ! awk -v h="$head" -v t="refs/tags/$TAG" '$1 == h && ($2 == t || $2 == t "^{}
     echo "FAIL: tag $TAG is not on origin at HEAD $head (git push origin $TAG)" >&2
     exit 1
 fi
+
+# OpenSSL comes as a tarball from mirror.viaduck.org and is checked against the SHA-256 pinned in
+# CMakeLists.txt. An OpenSSL left in receiver/.cxx by an earlier build is reused by openssl-cmake
+# without any check, so a store build starts without one and downloads and checks it anew; after
+# the build every tarball it used is compared with the pin (D3, 01.12.2026).
+OPENSSL_PIN_FILE=receiver/src/main/cpp/CMakeLists.txt
+OPENSSL_PIN="$(sed -n 's/^set(OPENSSL_BUILD_HASH "\([0-9a-f]*\)".*/\1/p' "$OPENSSL_PIN_FILE")"
+if ! [[ "$OPENSSL_PIN" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "FAIL: $OPENSSL_PIN_FILE pins no SHA-256 for OpenSSL (one line set(OPENSSL_BUILD_HASH \"<sha256>\" ...)); the native build would take an unchecked download" >&2
+    echo "next step: put the line back with the hash OpenSSL publishes for the version (openssl-<version>.tar.gz.sha256 on openssl.org and in the GitHub release), commit, tag, build again" >&2
+    exit 1
+fi
+rm -rf receiver/.cxx receiver/build/intermediates/cxx
+
+check_openssl_tarballs() {
+    local abi tarballs tarball actual
+    for abi in armeabi-v7a arm64-v8a; do
+        tarballs="$(find receiver/.cxx -path "*/$abi/third_party/openssl-cmake/openssl-prefix/src/openssl-*.tar.gz" 2>/dev/null || true)"
+        if [ -z "$tarballs" ]; then
+            echo "FAIL: no OpenSSL tarball for $abi in receiver/.cxx; the build cannot show which OpenSSL it compiled" >&2
+            exit 1
+        fi
+        while IFS= read -r tarball; do
+            actual="$(shasum -a 256 "$tarball" | cut -d' ' -f1)"
+            if [ "$actual" != "$OPENSSL_PIN" ]; then
+                echo "FAIL: $tarball has SHA-256 $actual, $OPENSSL_PIN_FILE pins $OPENSSL_PIN; the package contains an OpenSSL that was not checked" >&2
+                exit 1
+            fi
+        done <<<"$tarballs"
+    done
+}
 
 : "${JAVA_HOME:=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
 : "${ANDROID_HOME:=/opt/homebrew/share/android-commandlinetools}"
@@ -227,6 +298,7 @@ build_play() {
     fi
 
     check_native_libs "$apk"
+    check_openssl_tarballs
 
     ls -l "$apk" "$aab"
     echo "OK: Play APK and AAB signed with the upload key ($expected)"
@@ -273,6 +345,7 @@ if ! grep -q "assets/AppstoreAuthenticationKey.pem" <<<"$listing"; then
 fi
 
 check_native_libs "$APK"
+check_openssl_tarballs
 
 ls -l "$APK"
 echo "OK: signed with the upload key ($UPLOAD_CERT_SHA256)"

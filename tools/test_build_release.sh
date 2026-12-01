@@ -18,6 +18,9 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 
+# the real SDK's cmake, for the check of the OpenSSL reuse module (before ANDROID_HOME is stubbed)
+REAL_CMAKE="${AIRRELAY_TEST_CMAKE:-${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/cmake/3.22.1/bin/cmake}"
+
 REPO="$SCRATCH/repo"
 ORIGIN="$SCRATCH/origin.git"
 FAKE="$SCRATCH/fake"
@@ -37,6 +40,13 @@ FOREIGN_KEYTOOL="Owner: CN=Someone Else\nCertificate fingerprints:\n\t SHA256: $
 BOTH_HELPERS="lib/armeabi-v7a/libairrelay_playfair.so\nlib/arm64-v8a/libairrelay_playfair.so"
 
 failures=0
+
+# The stand-in Gradle leaves an OpenSSL tarball per ABI in receiver/.cxx like the native build;
+# the stand-in CMakeLists.txt pins its SHA-256 (D3, 01.12.2026).
+OPENSSL_CONTENT="openssl 3.4.4 stand-in"
+OPENSSL_PIN="$(printf '%s\n' "$OPENSSL_CONTENT" | shasum -a 256 | cut -c1-64)"
+OPENSSL_PUBLISHED="7bdf55ac20f2779e99e5eca306f824fad2b37dee5a06cc35ed5a8b85a6060010"
+OPENSSL_TAR_DIR=third_party/openssl-cmake/openssl-prefix/src
 
 # A stand-in for UxPlay: commit 1 on main is what the release records, commit 2 on "later" is a
 # newer one. The patch rewrites lib/raop.c, like the build's own patches do before a native build.
@@ -84,16 +94,33 @@ stub() {
 # submodules at their recorded commits. Gradle is a stand-in that only writes down how it was called
 # (outside the repository, so the tree stays clean).
 make_repo() {
-    rm -rf "$REPO" "$ORIGIN" "$SCRATCH/store" "$FAKE/gradle.log"
+    rm -rf "$REPO" "$ORIGIN" "$SCRATCH/store" "$FAKE/gradle.log" "$FAKE/cxx.log"
     git init -q --bare "$ORIGIN"
     mkdir -p "$REPO/tools" "$REPO/receiver/src/amazon/assets"
     cp "$ROOT/tools/build_release.sh" "$REPO/tools/"
     printf 'android {\n    defaultConfig {\n        versionName = "0.1.5"\n    }\n}\n' > "$REPO/receiver/build.gradle.kts"
     echo "-----BEGIN PUBLIC KEY----- test" > "$REPO/receiver/src/amazon/assets/AppstoreAuthenticationKey.pem"
-    printf '#!/bin/bash\necho "$* REQUIRE=${AIRRELAY_REQUIRE_UPLOAD_KEY:-} PW=${AIRRELAY_UPLOAD_KEYSTORE_PASSWORD:+set}" >> "%s"\n' \
-        "$FAKE/gradle.log" > "$REPO/gradlew"
+    # Gradle writes down how it was called and whether an earlier native build was still there,
+    # then leaves the tarballs of its OpenSSL ($FAKE/openssl-content overrides the content,
+    # $FAKE/openssl-skip names an ABI without one).
+    cat > "$REPO/gradlew" <<STUB
+#!/bin/bash
+echo "\$* REQUIRE=\${AIRRELAY_REQUIRE_UPLOAD_KEY:-} PW=\${AIRRELAY_UPLOAD_KEYSTORE_PASSWORD:+set}" >> "$FAKE/gradle.log"
+case "\$*" in *assemble*) ;; *) exit 0 ;; esac
+echo "cxx=\$([ -e receiver/.cxx ] && echo present || echo absent) intermediates=\$([ -e receiver/build/intermediates/cxx ] && echo present || echo absent)" >> "$FAKE/cxx.log"
+content="$OPENSSL_CONTENT"
+[ -f "$FAKE/openssl-content" ] && content="\$(cat "$FAKE/openssl-content")"
+for abi in armeabi-v7a arm64-v8a; do
+    [ "\$(cat "$FAKE/openssl-skip" 2>/dev/null)" = "\$abi" ] && continue
+    mkdir -p "receiver/.cxx/RelWithDebInfo/fresh/\$abi/$OPENSSL_TAR_DIR" "receiver/.cxx/RelWithDebInfo/fresh/\$abi/third_party/openssl-cmake/openssl-build"
+    printf '%s\\n' "\$content" > "receiver/.cxx/RelWithDebInfo/fresh/\$abi/$OPENSSL_TAR_DIR/openssl-3.4.4.tar.gz"
+done
+STUB
     chmod +x "$REPO/gradlew"
-    printf 'build/\n' > "$REPO/.gitignore"
+    mkdir -p "$REPO/receiver/src/main/cpp"
+    printf 'set(OPENSSL_BUILD_VERSION "3.4.4" CACHE STRING "" FORCE)\nset(OPENSSL_BUILD_HASH "%s" CACHE STRING "" FORCE)\n' \
+        "$OPENSSL_PIN" > "$REPO/receiver/src/main/cpp/CMakeLists.txt"
+    printf 'build/\n.cxx/\n.DS_Store\n' > "$REPO/.gitignore"
     mkdir -p "$REPO/receiver/src/main/cpp/patches/UxPlay"
     printf 'diff --git a/lib/raop.c b/lib/raop.c\n--- a/lib/raop.c\n+++ b/lib/raop.c\n@@ -1 +1 @@\n-int raop = 1;\n+%s\n' \
         "$PATCHED_RAOP" > "$REPO/receiver/src/main/cpp/patches/UxPlay/0001-test.patch"
@@ -462,6 +489,191 @@ echo "$PATCHED_RAOP" > "$REPO/$SUB/lib/raop.c"
 shows -
 expect_ok "amazon: uninitialised submodule (-) at its commit, only the patched file changed" amazon \
     ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+
+# --- source: hidden by index flags or ignore rules (D1, D4, 01.12.2026) ---------------------------
+# git status shows neither a change in a file marked skip-worktree or assume-unchanged nor a file
+# git ignores, and the build reads both. Each case first shows that git status really is empty,
+# so it is refused for the hidden file and not for a visible change.
+
+# quiet <directory>: git status there shows nothing, checked, not assumed
+quiet() {
+    if [ -n "$(git -C "$1" status --porcelain --untracked-files=all)" ]; then
+        echo "FAIL test setup: git status in $1 is not empty" >&2
+        failures=$((failures + 1))
+    fi
+}
+# exclude <directory> <pattern>: hide a path through that repository's own .git/info/exclude
+exclude() {
+    local file
+    file="$(git -C "$1" rev-parse --git-path info/exclude)"
+    case "$file" in /*) ;; *) file="$1/$file" ;; esac
+    mkdir -p "$(dirname "$file")"
+    echo "$2" >> "$file"
+}
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+
+    for flag in skip-worktree assume-unchanged; do
+        setup "$GOOD_APK"
+        git -C "$REPO" update-index "--$flag" receiver/build.gradle.kts
+        echo "// hidden" >> "$REPO/receiver/build.gradle.kts"
+        quiet "$REPO"
+        # shellcheck disable=SC2086
+        expect_fail "$store: changed file in the repository hidden by $flag refused" "$store" \
+            "has files marked skip-worktree or assume-unchanged" no $keys
+
+        setup "$GOOD_APK"
+        git -C "$REPO/$SUB" update-index "--$flag" README.md
+        echo "hidden" >> "$REPO/$SUB/README.md"
+        quiet "$REPO/$SUB"
+        # shellcheck disable=SC2086
+        expect_fail "$store: changed file in the submodule hidden by $flag refused" "$store" \
+            "$SUB has files marked skip-worktree or assume-unchanged" no $keys
+    done
+
+    setup "$GOOD_APK"
+    echo "int pipe_fd;" > "$REPO/$SUB/lib/playfair_pipe.h"
+    exclude "$REPO/$SUB" "lib/playfair_pipe.h"
+    quiet "$REPO/$SUB"
+    # shellcheck disable=SC2086
+    expect_fail "$store: file in UxPlay/lib hidden by the submodule's info/exclude refused" "$store" \
+        "submodule $SUB has ignored files" no $keys
+
+    setup "$GOOD_APK"
+    echo "extra" > "$REPO/receiver/src/main/cpp/extra.c"
+    exclude "$REPO" "receiver/src/main/cpp/extra.c"
+    quiet "$REPO"
+    # shellcheck disable=SC2086
+    expect_fail "$store: file in receiver/src hidden by info/exclude refused" "$store" \
+        "ignored files in receiver/src" no $keys
+done
+
+# the refusal names the command that makes the hidden change visible
+setup "$GOOD_APK"
+git -C "$REPO/$SUB2" update-index --assume-unchanged src/plist.c
+echo "int plist = 7;" > "$REPO/$SUB2/src/plist.c"
+quiet "$REPO/$SUB2"
+# shellcheck disable=SC2046
+expect_fail "play: hidden change in the second submodule refused, the refusal names update-index" play \
+    "git -C $SUB2 update-index --no-skip-worktree --no-assume-unchanged <datei>" no $(all_keys)
+
+setup "$GOOD_APK"
+mkdir -p "$REPO/$SUB2/build"
+echo "obj" > "$REPO/$SUB2/build/plist.o"
+exclude "$REPO/$SUB2" "build/"
+quiet "$REPO/$SUB2"
+# shellcheck disable=SC2046
+expect_fail "play: ignored build output inside the second submodule refused" play \
+    "submodule $SUB2 has ignored files" no $(all_keys)
+
+# Positive controls: what git ignores on purpose and the build never reads stays allowed. Finder's
+# .DS_Store in the sources, and build output, IDE and local files outside receiver/src.
+setup "$GOOD_APK"
+echo "finder" > "$REPO/receiver/src/main/.DS_Store"
+mkdir -p "$REPO/receiver/build/intermediates" "$REPO/.gradle"
+echo "obj" > "$REPO/receiver/build/intermediates/x.o"
+echo "sdk.dir=/x" > "$REPO/local.properties"
+exclude "$REPO" "local.properties"
+exclude "$REPO" ".gradle/"
+quiet "$REPO"
+# shellcheck disable=SC2046
+expect_ok "play: .DS_Store in receiver/src and ignored build output outside it allowed" play \
+    ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
+# --- source: OpenSSL checked against its pinned SHA-256 (D3, 01.12.2026) --------------------------
+
+# what the stand-in Gradle saw of earlier native builds when it started
+cxx_seen() {
+    if [ "$(cat "$FAKE/cxx.log" 2>/dev/null)" != "$1" ]; then
+        echo "FAIL $2: Gradle saw '$(cat "$FAKE/cxx.log" 2>/dev/null)', expected '$1'" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+for store in play amazon; do
+    keys=""
+    [ "$store" = play ] && keys="$(all_keys)"
+
+    # an earlier native build with an OpenSSL from another tarball: removed before Gradle starts
+    setup "$GOOD_APK"
+    old="$REPO/receiver/.cxx/RelWithDebInfo/old/arm64-v8a/third_party/openssl-cmake"
+    mkdir -p "$old/openssl-build" "$old/openssl-prefix/src" "$REPO/receiver/build/intermediates/cxx/RelWithDebInfo"
+    echo "not the pinned openssl" > "$old/openssl-prefix/src/openssl-3.4.4.tar.gz"
+    echo "old" > "$REPO/receiver/build/intermediates/cxx/RelWithDebInfo/libold.so"
+    quiet "$REPO"
+    call=":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set"
+    [ "$store" = amazon ] && call=":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
+    # shellcheck disable=SC2086
+    expect_ok "$store: earlier native build with another OpenSSL is removed, not reused" "$store" "$call" $keys
+    cxx_seen "cxx=absent intermediates=absent" "$store: earlier native build with another OpenSSL is removed, not reused"
+
+    setup "$GOOD_APK"
+    echo "openssl from somewhere else" > "$FAKE/openssl-content"
+    # shellcheck disable=SC2086
+    expect_fail "$store: OpenSSL tarball with another SHA-256 refused after the build" "$store" \
+        "has SHA-256 .*pins $OPENSSL_PIN" yes $keys
+
+    setup "$GOOD_APK"
+    echo "armeabi-v7a" > "$FAKE/openssl-skip"
+    # shellcheck disable=SC2086
+    expect_fail "$store: no OpenSSL tarball for one ABI refused" "$store" \
+        "no OpenSSL tarball for armeabi-v7a" yes $keys
+
+    setup "$GOOD_APK"
+    sed -i '' '/OPENSSL_BUILD_HASH/d' "$REPO/receiver/src/main/cpp/CMakeLists.txt"
+    git -C "$REPO" commit -q -am "no pin"
+    git -C "$REPO" tag -f v0.1.5 > /dev/null
+    git -C "$REPO" push -q -f origin HEAD:refs/heads/main refs/tags/v0.1.5
+    # shellcheck disable=SC2086
+    expect_fail "$store: CMakeLists.txt without the OpenSSL pin refused" "$store" \
+        "pins no SHA-256 for OpenSSL" no $keys
+done
+
+# the real CMakeLists.txt pins what OpenSSL publishes for 3.4.4 (openssl.org and GitHub release,
+# both read 01.12.2026), on exactly one line
+pins="$(grep -c "^set(OPENSSL_BUILD_HASH \"$OPENSSL_PUBLISHED\" CACHE STRING \"\" FORCE)$" "$ROOT/receiver/src/main/cpp/CMakeLists.txt" || true)"
+version="$(grep -c '^set(OPENSSL_BUILD_VERSION "3.4.4" CACHE STRING "" FORCE)$' "$ROOT/receiver/src/main/cpp/CMakeLists.txt" || true)"
+if [ "$pins" = 1 ] && [ "$version" = 1 ] && [ "$(grep -c 'OPENSSL_BUILD_HASH "' "$ROOT/receiver/src/main/cpp/CMakeLists.txt")" = 1 ]; then
+    echo "ok   CMakeLists.txt pins the published SHA-256 of OpenSSL 3.4.4"
+else
+    echo "FAIL CMakeLists.txt pins the published SHA-256 of OpenSSL 3.4.4 (pin lines $pins, version lines $version)" >&2
+    failures=$((failures + 1))
+fi
+
+# The reuse check of our CMake module, run by the SDK's cmake: an earlier openssl-build is reused
+# only next to the tarball with the pinned SHA-256 (openssl-cmake itself would reuse anything).
+# reuse <name> <expected rc 0|1> <message or ""> <setup: none|good|wrong|missing> [hash]
+reuse() {
+    local name="$1" want="$2" message="$3" state="$4" hash="${5-$OPENSSL_PIN}" dir="$SCRATCH/reuse" rc=0
+    rm -rf "$dir"
+    mkdir -p "$dir/openssl-prefix/src"
+    [ "$state" = none ] || mkdir -p "$dir/openssl-build"
+    [ "$state" = good ] && printf '%s\n' "$OPENSSL_CONTENT" > "$dir/openssl-prefix/src/openssl-3.4.4.tar.gz"
+    [ "$state" = wrong ] && echo "another openssl" > "$dir/openssl-prefix/src/openssl-3.4.4.tar.gz"
+    printf 'include("%s")\nairrelay_check_openssl_reuse("%s" "3.4.4" "%s")\n' \
+        "$ROOT/receiver/src/main/cpp/cmake/OpenSSLReuseCheck.cmake" "$dir" "$hash" > "$SCRATCH/reuse.cmake"
+    if [ ! -x "$REAL_CMAKE" ]; then
+        echo "FAIL $name: cmake not found at $REAL_CMAKE (AIRRELAY_TEST_CMAKE names another)" >&2
+        failures=$((failures + 1))
+        return
+    fi
+    "$REAL_CMAKE" -P "$SCRATCH/reuse.cmake" > "$SCRATCH/reuse.out" 2>&1 || rc=$?
+    if { [ "$want" = 0 ] && [ "$rc" = 0 ]; } || { [ "$want" = 1 ] && [ "$rc" != 0 ] && grep -q -- "$message" "$SCRATCH/reuse.out"; }; then
+        echo "ok   $name"
+    else
+        echo "FAIL $name: exit code $rc" >&2
+        cat "$SCRATCH/reuse.out" >&2
+        failures=$((failures + 1))
+    fi
+}
+reuse "cmake: no earlier OpenSSL build, nothing to check" 0 "" none
+reuse "cmake: earlier OpenSSL build next to the pinned tarball reused" 0 "" good
+reuse "cmake: earlier OpenSSL build from another tarball refused" 1 "pinned is" wrong
+reuse "cmake: earlier OpenSSL build without its tarball refused" 1 "the tarball it was built from" missing
+reuse "cmake: no SHA-256 pinned refused" 1 "OPENSSL_BUILD_HASH is not set to a SHA-256" none ""
+reuse "cmake: a shortened SHA-256 refused" 1 "OPENSSL_BUILD_HASH is not set to a SHA-256" none "${OPENSSL_PIN:0:63}"
 
 # --- play ------------------------------------------------------------------------------------
 

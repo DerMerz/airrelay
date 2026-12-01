@@ -37,6 +37,16 @@ set(OPENSSL_MODULES "no-apps no-docs no-tests no-ui-console no-engine no-dso no-
 set(FORWARD_ANDROID_NDK_ROOT "${ANDROID_NDK}" CACHE STRING "" FORCE)
 
 list(PREPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+# SHA-256 of openssl-3.4.4.tar.gz. openssl-cmake downloads it from mirror.viaduck.org and checks it
+# only when OPENSSL_BUILD_HASH is set; a different tarball then stops the build (D3, 01.12.2026).
+# Published by OpenSSL, both identical, read 01.12.2026:
+#   https://github.com/openssl/openssl/releases/download/openssl-3.4.4/openssl-3.4.4.tar.gz.sha256
+#   https://www.openssl.org/source/openssl-3.4.4.tar.gz.sha256
+# A new OPENSSL_BUILD_VERSION needs the new hash from the same two places. tools/build_release.sh
+# reads this line and checks the downloaded tarballs against it.
+set(OPENSSL_BUILD_HASH "7bdf55ac20f2779e99e5eca306f824fad2b37dee5a06cc35ed5a8b85a6060010" CACHE STRING "" FORCE)
+include(OpenSSLReuseCheck)
+airrelay_check_openssl_reuse("${CMAKE_CURRENT_BINARY_DIR}/third_party/openssl-cmake" "${OPENSSL_BUILD_VERSION}" "${OPENSSL_BUILD_HASH}")
 add_subdirectory(third_party/openssl-cmake)
 
 # ---------- Oboe (audio output), static from source ----------
