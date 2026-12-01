@@ -68,8 +68,8 @@ android {
         // Fire OS 6 (Android 7.1) and newer; the measured target is Fire OS 7 (API 28)
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.1.6"
+        versionCode = 8
+        versionName = "0.1.7"
         buildConfigField("String", "SOURCE_URL", "\"$sourceUrl\"")
 
         ndk {
