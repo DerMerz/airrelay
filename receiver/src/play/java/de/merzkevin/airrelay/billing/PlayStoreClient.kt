@@ -170,13 +170,18 @@ class PlayStoreClient internal constructor(
     }
 }
 
-/** The real library. Internal only so PlayBillingLibraryTest can build it against Robolectric. */
-internal class BillingLibrary(app: Application, updates: PurchasesUpdatedListener) : PlayLibrary {
+/**
+ * The real library. Internal only so PlayBillingLibraryTest can build it against Robolectric and
+ * hand it a recording [BillingClient] that keeps the parameters of every query.
+ */
+internal class BillingLibrary(private val billing: BillingClient) : PlayLibrary {
 
-    private val billing = BillingClient.newBuilder(app)
-        .setListener(updates)
-        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans().build())
-        .build()
+    constructor(app: Application, updates: PurchasesUpdatedListener) : this(
+        BillingClient.newBuilder(app)
+            .setListener(updates)
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().enablePrepaidPlans().build())
+            .build(),
+    )
 
     override fun startConnection(setup: (BillingResult) -> Unit, disconnected: () -> Unit) {
         billing.startConnection(object : BillingClientStateListener {
