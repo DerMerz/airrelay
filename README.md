@@ -82,17 +82,25 @@ Billing Library). They share all code, the applicationId, the version line and t
 `billing/StoreClient.kt`.
 
 Result: `receiver/build/outputs/apk/amazon/release/receiver-amazon-release.apk`
-(Play: `receiver/build/outputs/bundle/playRelease/receiver-play-release.aab`). Without your own upload key it is
-signed with the local debug key: installable for trying it out, not for a store.
-Gradle reads your own key from `AIRRELAY_UPLOAD_KEYSTORE`, `AIRRELAY_UPLOAD_KEYSTORE_PASSWORD`
-or from `local.properties` (`storeFile`, `storePassword`, never check it in). With
-`AIRRELAY_REQUIRE_UPLOAD_KEY=1` the build aborts if the key is missing instead of falling back to
-the debug key. `tools/build_release.sh` is the author's script for the store build and fetches the
-password from the macOS keychain; adapt it for other environments. `tools/build_release.sh play`
-builds the Play APK and bundle with the key from `AIRRELAY_UPLOAD_KEYSTORE`,
-`AIRRELAY_UPLOAD_KEYSTORE_PASSWORD`, `AIRRELAY_UPLOAD_KEY_ALIAS` and `AIRRELAY_UPLOAD_KEY_PASSWORD` and
-refuses a debug or foreign certificate on either file; `tools/test_build_release.sh` checks those
-refusals without Gradle and runs with the unit tests.
+(Play: `receiver/build/outputs/bundle/playRelease/receiver-play-release.aab`).
+Gradle reads your own upload key from `AIRRELAY_UPLOAD_KEYSTORE`, `AIRRELAY_UPLOAD_KEYSTORE_PASSWORD`
+or from `local.properties` (`storeFile`, `storePassword`, never check it in). Without it, the
+Amazon release is signed with the local debug key (installable for trying it out, not for a
+store), while a Play release (APK or bundle, also `assembleRelease`) stops: Google Play binds the
+app to the first upload key, so a Play build is never signed with the debug key.
+`tools/test_play_signing.sh` checks both ways on the real Gradle build (dry run).
+With `AIRRELAY_REQUIRE_UPLOAD_KEY=1` the Amazon build aborts as well instead of falling back.
+
+`tools/build_release.sh` (Amazon) and `tools/build_release.sh play` are the author's scripts for the
+store build; adapt them for other environments. Both build only from a clean commit that carries
+the tag `v<versionName>`, and only if that tag is on `origin` at the same commit, so every store
+build can be rebuilt from the public source. The Amazon build fetches the password from the macOS
+keychain and refuses an APK with the App Tester file, without the Amazon key or with a foreign
+certificate; the Play build takes the key from `AIRRELAY_UPLOAD_KEYSTORE`,
+`AIRRELAY_UPLOAD_KEYSTORE_PASSWORD`, `AIRRELAY_UPLOAD_KEY_ALIAS` and `AIRRELAY_UPLOAD_KEY_PASSWORD`
+and refuses a debug or foreign certificate on either file. The expected certificate is fixed in
+the script. `tools/test_build_release.sh` checks those refusals for both stores without Gradle and
+runs with the unit tests.
 
 Packaging (APK and bundle) of every variant depends on its unit tests. If a test is red, the
 compatibility contract included, nothing is produced.

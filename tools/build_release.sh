@@ -3,19 +3,24 @@
 #
 #   tools/build_release.sh [amazon|play]     (default: amazon)
 #
+# Both stores: the source must be a clean commit (no changed or untracked file) tagged
+# v<versionName>, and that tag must be on origin pointing at the same commit. The GPL source of
+# a store version is exactly that public tag. There is no switch around this check.
+#
 # play: builds the release APK and AAB of the Play flavour. The upload key comes from the
 # environment only (AIRRELAY_UPLOAD_KEYSTORE, AIRRELAY_UPLOAD_KEYSTORE_PASSWORD,
 # AIRRELAY_UPLOAD_KEY_ALIAS, AIRRELAY_UPLOAD_KEY_PASSWORD); a missing value stops the build.
-# Fails if either file is signed with the Android debug certificate or anything but the upload key.
-# tools/test_build_release.sh checks the failure paths without running Gradle.
+# Fails if either file is signed with the Android debug certificate or anything but the upload
+# key (the certificate below, fixed in this file, never taken from the environment).
 #
 # amazon:
 # Reads the keystore password from the macOS keychain (service airrelay-upload-keystore,
 # account kevin). Fails if the upload key is missing instead of falling back to the debug
 # key, if the APK is signed with anything else, if a test file for the App Tester ended up
-# inside, if Amazon's public key (AppstoreAuthenticationKey.pem) is missing, if the playfair
-# helper program is not in the APK for both ABIs, or if the source is not a clean commit
-# tagged v<versionName> (the GPL source of a store version is exactly that tag).
+# inside, if Amazon's public key (AppstoreAuthenticationKey.pem) is missing, or if the playfair
+# helper program is not in the APK for both ABIs.
+#
+# tools/test_build_release.sh checks every refusal in a throwaway repository, without Gradle.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,16 +30,43 @@ if [ "$STORE" != amazon ] && [ "$STORE" != play ]; then
     exit 2
 fi
 
+# Amazon's public key: dropped into ../store/amazon/ from the developer console, taken over
+# into the app's assets here (it is public, it belongs into the repository). Before the source
+# check on purpose: a key taken over changes the tree, so the build stops until it is committed.
+PEM_SRC=../store/amazon/AppstoreAuthenticationKey.pem
+PEM_DST=receiver/src/amazon/assets/AppstoreAuthenticationKey.pem
+if [ "$STORE" = amazon ] && [ -f "$PEM_SRC" ] && ! cmp -s "$PEM_SRC" "$PEM_DST"; then
+    mkdir -p "$(dirname "$PEM_DST")"
+    cp "$PEM_SRC" "$PEM_DST"
+    echo "taken over: $PEM_SRC -> $PEM_DST (commit and tag it, then build again)"
+fi
+
+# The source of a store build: a clean commit, tagged v<versionName>, the tag public on origin.
 VERSION_NAME="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' receiver/build.gradle.kts)"
-if [ "${AIRRELAY_ALLOW_UNTAGGED:-0}" != 1 ]; then
-    if ! git diff --quiet HEAD -- . ':!receiver/src/main/cpp/third_party'; then
-        echo "FAIL: uncommitted changes; a store build comes from a clean, tagged commit" >&2
-        exit 1
-    fi
-    if [ "$(git tag --points-at HEAD | grep -x "v$VERSION_NAME" || true)" != "v$VERSION_NAME" ]; then
-        echo "FAIL: HEAD is not tagged v$VERSION_NAME (git tag v$VERSION_NAME && git push origin v$VERSION_NAME)" >&2
-        exit 1
-    fi
+TAG="v$VERSION_NAME"
+if [ -z "$VERSION_NAME" ]; then
+    echo "FAIL: no versionName in receiver/build.gradle.kts" >&2
+    exit 1
+fi
+dirty="$(git status --porcelain -- . ':!receiver/src/main/cpp/third_party')"
+if [ -n "$dirty" ]; then
+    echo "FAIL: uncommitted changes; a store build comes from a clean, tagged commit" >&2
+    echo "$dirty" >&2
+    exit 1
+fi
+head="$(git rev-parse HEAD)"
+tags="$(git tag --points-at HEAD)"
+if ! grep -qxF "$TAG" <<<"$tags"; then
+    echo "FAIL: HEAD is not tagged $TAG (git tag $TAG && git push origin $TAG)" >&2
+    exit 1
+fi
+if ! remote="$(git ls-remote --tags origin)"; then
+    echo "FAIL: origin not reachable; the tag $TAG must be public before a store build" >&2
+    exit 1
+fi
+if ! awk -v h="$head" -v t="refs/tags/$TAG" '$1 == h && ($2 == t || $2 == t "^{}") { f = 1 } END { exit !f }' <<<"$remote"; then
+    echo "FAIL: tag $TAG is not on origin at HEAD $head (git push origin $TAG)" >&2
+    exit 1
 fi
 
 : "${JAVA_HOME:=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
@@ -81,8 +113,8 @@ build_play() {
     export AIRRELAY_UPLOAD_KEYSTORE AIRRELAY_UPLOAD_KEYSTORE_PASSWORD AIRRELAY_UPLOAD_KEY_ALIAS AIRRELAY_UPLOAD_KEY_PASSWORD
     export AIRRELAY_REQUIRE_UPLOAD_KEY=1
 
-    local gradlew="${AIRRELAY_GRADLEW:-./gradlew}"
-    local expected="${AIRRELAY_UPLOAD_CERT_SHA256:-$UPLOAD_CERT_SHA256}"
+    local gradlew=./gradlew
+    local expected="$UPLOAD_CERT_SHA256"
     local apk=receiver/build/outputs/apk/play/release/receiver-play-release.apk
     local aab=receiver/build/outputs/bundle/playRelease/receiver-play-release.aab
 
@@ -130,22 +162,16 @@ if [ "$STORE" = play ]; then
     exit 0
 fi
 
-# Amazon's public key: dropped into ../store/amazon/ from the developer console, taken over
-# into the app's assets here (it is public, it belongs into the repository)
-PEM_SRC="${AIRRELAY_PEM_SRC:-../store/amazon/AppstoreAuthenticationKey.pem}"
-PEM_DST=receiver/src/amazon/assets/AppstoreAuthenticationKey.pem
-if [ -f "$PEM_SRC" ] && ! cmp -s "$PEM_SRC" "$PEM_DST"; then
-    mkdir -p "$(dirname "$PEM_DST")"
-    cp "$PEM_SRC" "$PEM_DST"
-    echo "taken over: $PEM_SRC -> $PEM_DST (commit it)"
-fi
-if [ ! -f "$PEM_DST" ] && [ "${AIRRELAY_ALLOW_MISSING_PEM:-0}" != 1 ]; then
+if [ ! -f "$PEM_DST" ]; then
     echo "FAIL: $PEM_DST is missing. Put the key from the Amazon console into $PEM_SRC." >&2
-    echo "      (Test build without it: AIRRELAY_ALLOW_MISSING_PEM=1 $0)" >&2
     exit 1
 fi
 
-AIRRELAY_UPLOAD_KEYSTORE_PASSWORD="$(security find-generic-password -s airrelay-upload-keystore -a kevin -w)"
+if ! AIRRELAY_UPLOAD_KEYSTORE_PASSWORD="$(security find-generic-password -s airrelay-upload-keystore -a kevin -w)" \
+    || [ -z "$AIRRELAY_UPLOAD_KEYSTORE_PASSWORD" ]; then
+    echo "FAIL: no keystore password in the keychain (service airrelay-upload-keystore, account kevin)" >&2
+    exit 1
+fi
 export AIRRELAY_UPLOAD_KEYSTORE_PASSWORD
 export AIRRELAY_REQUIRE_UPLOAD_KEY=1
 
@@ -166,12 +192,8 @@ if grep -qi "sdktester" <<<"$listing"; then
     exit 1
 fi
 if ! grep -q "assets/AppstoreAuthenticationKey.pem" <<<"$listing"; then
-    if [ "${AIRRELAY_ALLOW_MISSING_PEM:-0}" = 1 ]; then
-        echo "WARNING: no AppstoreAuthenticationKey.pem in the APK. Test build only, not for the store." >&2
-    else
-        echo "FAIL: AppstoreAuthenticationKey.pem is not inside $APK" >&2
-        exit 1
-    fi
+    echo "FAIL: AppstoreAuthenticationKey.pem is not inside $APK" >&2
+    exit 1
 fi
 
 check_native_libs "$APK"

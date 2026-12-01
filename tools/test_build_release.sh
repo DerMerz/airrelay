@@ -1,76 +1,130 @@
 #!/bin/bash
-# Failure paths of tools/build_release.sh play, without Gradle, network or a real key:
-# Gradle, apksigner and jarsigner are replaced by stand-ins in a temporary directory.
+# Refusals of tools/build_release.sh (both stores), without Gradle, network or a real key.
+# Every case runs a copy of the script in a throwaway git repository with its own bare origin,
+# so the source checks (clean tree, tag v<versionName>, tag public on origin) are real git.
+# Gradle, apksigner, jarsigner, keytool, aapt2, unzip, ls and the keychain are stand-ins.
 #
 #   tools/test_build_release.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+ROOT="$PWD"
 
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT
 
+# git in the throwaway repositories must not see the developer's own configuration or hooks
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+
+REPO="$SCRATCH/repo"
+ORIGIN="$SCRATCH/origin.git"
+FAKE="$SCRATCH/fake"
+
 UPLOAD_SHA="9b305bbdfdaba06171cdfb7c8082ff14cfac50a9598f42bd4ea621dec7e449c8"
+FOREIGN_SHA="00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 GOOD_APK="Signer #1 certificate DN: CN=AirRelay Upload\nSigner #1 certificate SHA-256 digest: $UPLOAD_SHA"
 DEBUG_APK="Signer #1 certificate DN: C=US, O=Android, CN=Android Debug\nSigner #1 certificate SHA-256 digest: $UPLOAD_SHA"
+FOREIGN_APK="Signer #1 certificate DN: CN=Someone Else\nSigner #1 certificate SHA-256 digest: $FOREIGN_SHA"
 GOOD_AAB="X.509, CN=AirRelay Upload\njar verified."
 DEBUG_AAB="X.509, CN=Android Debug, O=Android, C=US\njar verified."
+FOREIGN_AAB="X.509, CN=Someone Else\njar verified."
 # keytool -printcert prints the fingerprint upper case with colons
-UPLOAD_FP="$(sed 's/../&:/g; s/:$//' <<<"$UPLOAD_SHA" | tr '[:lower:]' '[:upper:]')"
-GOOD_KEYTOOL="Owner: CN=AirRelay Upload\nCertificate fingerprints:\n\t SHA1: 00:11\n\t SHA256: $UPLOAD_FP"
-FOREIGN_KEYTOOL="Owner: CN=Someone Else\nCertificate fingerprints:\n\t SHA256: 00:11:22"
+fingerprint() { sed 's/../&:/g; s/:$//' <<<"$1" | tr '[:lower:]' '[:upper:]'; }
+GOOD_KEYTOOL="Owner: CN=AirRelay Upload\nCertificate fingerprints:\n\t SHA1: 00:11\n\t SHA256: $(fingerprint "$UPLOAD_SHA")"
+FOREIGN_KEYTOOL="Owner: CN=Someone Else\nCertificate fingerprints:\n\t SHA256: $(fingerprint "$FOREIGN_SHA")"
+BOTH_HELPERS="lib/armeabi-v7a/libairrelay_playfair.so\nlib/arm64-v8a/libairrelay_playfair.so"
 
 failures=0
 
 stub() {
-    local path="$1" output="$2"
+    local path="$1" output="$2" rc="${3:-0}"
     mkdir -p "$(dirname "$path")"
-    printf '#!/bin/bash\nprintf "%%b\\n" "%s"\n' "$output" > "$path"
+    printf '#!/bin/bash\nprintf "%%b\\n" "%s"\nexit %s\n' "$output" "$rc" > "$path"
     chmod +x "$path"
 }
 
-setup() {
-    rm -rf "$SCRATCH/fake"
-    mkdir -p "$SCRATCH/fake"
-    printf '#!/bin/bash\necho "$*" >> "%s"\n' "$SCRATCH/fake/gradle.log" > "$SCRATCH/fake/gradlew"
-    chmod +x "$SCRATCH/fake/gradlew"
-    touch "$SCRATCH/fake/upload.jks"
-    stub "$SCRATCH/fake/sdk/build-tools/36.0.0/apksigner" "$1"
-    stub "$SCRATCH/fake/jdk/bin/jarsigner" "$2"
-    stub "$SCRATCH/fake/jdk/bin/keytool" "${3:-$GOOD_KEYTOOL}"
+# A clean commit tagged v0.1.5, tag and branch pushed to origin. Gradle is a stand-in that only
+# writes down how it was called (outside the repository, so the tree stays clean).
+make_repo() {
+    rm -rf "$REPO" "$ORIGIN" "$SCRATCH/store" "$FAKE/gradle.log"
+    git init -q --bare "$ORIGIN"
+    mkdir -p "$REPO/tools" "$REPO/receiver/src/amazon/assets"
+    cp "$ROOT/tools/build_release.sh" "$REPO/tools/"
+    printf 'android {\n    defaultConfig {\n        versionName = "0.1.5"\n    }\n}\n' > "$REPO/receiver/build.gradle.kts"
+    echo "-----BEGIN PUBLIC KEY----- test" > "$REPO/receiver/src/amazon/assets/AppstoreAuthenticationKey.pem"
+    printf '#!/bin/bash\necho "$* REQUIRE=${AIRRELAY_REQUIRE_UPLOAD_KEY:-} PW=${AIRRELAY_UPLOAD_KEYSTORE_PASSWORD:+set}" >> "%s"\n' \
+        "$FAKE/gradle.log" > "$REPO/gradlew"
+    chmod +x "$REPO/gradlew"
+    printf 'build/\n' > "$REPO/.gitignore"
+    git -C "$REPO" init -q
+    git -C "$REPO" add -A
+    git -C "$REPO" commit -q -m "release 0.1.5"
+    git -C "$REPO" tag v0.1.5
+    git -C "$REPO" remote add origin "$ORIGIN"
+    git -C "$REPO" push -q origin HEAD:refs/heads/main refs/tags/v0.1.5
 }
 
-run_play() {
+# apksigner, jarsigner, keytool output; unzip lists $4 first and then 20000 more lines, like a
+# real APK (grep -q stops reading early: a pipe straight into it reads as "missing" under
+# pipefail, 30.11.2026); the keychain answers $5.
+setup() {
+    rm -rf "$FAKE"
+    mkdir -p "$FAKE/bin"
+    touch "$SCRATCH/upload.jks"
+    stub "$FAKE/sdk/build-tools/36.0.0/apksigner" "$1"
+    stub "$FAKE/jdk/bin/jarsigner" "${2:-$GOOD_AAB}"
+    stub "$FAKE/jdk/bin/keytool" "${3:-$GOOD_KEYTOOL}"
+    stub "$FAKE/sdk/build-tools/36.0.0/aapt2" "A: android:extractNativeLibs=(type 0x12)0xffffffff"
+    printf '#!/bin/bash\nprintf "%%b\\n" "%s"\nfor i in $(seq 1 20000); do echo "  1234  01-01-1981 01:01   res/drawable/filler_$i.png"; done\n' \
+        "${4:-$BOTH_HELPERS\nassets/AppstoreAuthenticationKey.pem}" > "$FAKE/bin/unzip"
+    chmod +x "$FAKE/bin/unzip"
+    stub "$FAKE/bin/ls" "(listing)"
+    if [ "${5-pw}" = "" ]; then
+        stub "$FAKE/bin/security" "security: The specified item could not be found in the keychain." 44
+    else
+        stub "$FAKE/bin/security" "${5-pw}"
+    fi
+    make_repo
+}
+
+run_store() {
+    local store="$1"
+    shift
     env -u AIRRELAY_UPLOAD_KEYSTORE -u AIRRELAY_UPLOAD_KEYSTORE_PASSWORD -u AIRRELAY_UPLOAD_KEY_ALIAS \
-        -u AIRRELAY_UPLOAD_KEY_PASSWORD -u AIRRELAY_UPLOAD_CERT_SHA256 \
-        AIRRELAY_ALLOW_UNTAGGED=1 \
-        AIRRELAY_GRADLEW="$SCRATCH/fake/gradlew" \
-        ANDROID_HOME="$SCRATCH/fake/sdk" \
-        JAVA_HOME="$SCRATCH/fake/jdk" \
-        "$@" bash tools/build_release.sh play > "$SCRATCH/out.txt" 2>&1
+        -u AIRRELAY_UPLOAD_KEY_PASSWORD -u AIRRELAY_UPLOAD_CERT_SHA256 -u AIRRELAY_REQUIRE_UPLOAD_KEY \
+        -u AIRRELAY_ALLOW_UNTAGGED -u AIRRELAY_ALLOW_MISSING_PEM -u AIRRELAY_GRADLEW -u AIRRELAY_PEM_SRC \
+        PATH="$FAKE/bin:$PATH" \
+        ANDROID_HOME="$FAKE/sdk" \
+        JAVA_HOME="$FAKE/jdk" \
+        "$@" bash "$REPO/tools/build_release.sh" "$store" > "$SCRATCH/out.txt" 2>&1
 }
 
 all_keys() {
-    echo AIRRELAY_UPLOAD_KEYSTORE="$SCRATCH/fake/upload.jks" AIRRELAY_UPLOAD_KEYSTORE_PASSWORD=pw \
+    echo AIRRELAY_UPLOAD_KEYSTORE="$SCRATCH/upload.jks" AIRRELAY_UPLOAD_KEYSTORE_PASSWORD=pw \
         AIRRELAY_UPLOAD_KEY_ALIAS=airrelay AIRRELAY_UPLOAD_KEY_PASSWORD=pw
 }
 
+# expect_fail <name> <store> <message> <gradle ran: yes|no> [VAR=value ...]
 expect_fail() {
-    local name="$1" message="$2" gradle_ran="$3"
-    shift 3
+    local name="$1" store="$2" message="$3" gradle_ran="$4"
+    shift 4
     local rc=0
-    run_play "$@" || rc=$?
+    run_store "$store" "$@" || rc=$?
     if [ "$rc" = 0 ]; then
         echo "FAIL $name: exit code 0" >&2
-        failures=$((failures + 1))
-        return
-    fi
-    if ! grep -q "$message" "$SCRATCH/out.txt"; then
-        echo "FAIL $name: message '$message' missing:" >&2
         cat "$SCRATCH/out.txt" >&2
         failures=$((failures + 1))
         return
     fi
-    if [ "$gradle_ran" = no ] && [ -e "$SCRATCH/fake/gradle.log" ]; then
+    if ! grep -q -- "$message" "$SCRATCH/out.txt"; then
+        echo "FAIL $name: message '$message' missing (exit code $rc):" >&2
+        cat "$SCRATCH/out.txt" >&2
+        failures=$((failures + 1))
+        return
+    fi
+    if [ "$gradle_ran" = no ] && [ -e "$FAKE/gradle.log" ]; then
         echo "FAIL $name: Gradle ran although the build had to stop before it" >&2
         failures=$((failures + 1))
         return
@@ -78,8 +132,27 @@ expect_fail() {
     echo "ok   $name"
 }
 
+# expect_ok <name> <store> <exact first Gradle call> [VAR=value ...]
+expect_ok() {
+    local name="$1" store="$2" call="$3"
+    shift 3
+    local rc=0
+    run_store "$store" "$@" || rc=$?
+    if [ "$rc" = 0 ] && grep -q "^OK: " "$SCRATCH/out.txt" && [ "$(head -n 1 "$FAKE/gradle.log")" = "$call" ]; then
+        echo "ok   $name"
+    else
+        echo "FAIL $name: exit code $rc" >&2
+        cat "$SCRATCH/out.txt" >&2
+        cat "$FAKE/gradle.log" >&2 2>/dev/null || true
+        failures=$((failures + 1))
+    fi
+}
+
+# --- any store -------------------------------------------------------------------------------
+
+setup "$GOOD_APK"
 rc=0
-bash tools/build_release.sh google > "$SCRATCH/out.txt" 2>&1 || rc=$?
+run_store google || rc=$?
 if [ "$rc" = 2 ]; then
     echo "ok   unknown store is refused"
 else
@@ -87,65 +160,152 @@ else
     failures=$((failures + 1))
 fi
 
-for missing in AIRRELAY_UPLOAD_KEYSTORE AIRRELAY_UPLOAD_KEYSTORE_PASSWORD AIRRELAY_UPLOAD_KEY_ALIAS AIRRELAY_UPLOAD_KEY_PASSWORD; do
-    setup "$GOOD_APK" "$GOOD_AAB"
+# --- source: clean, tagged, tag public (point 5) ---------------------------------------------
+
+for store in play amazon; do
+    setup "$GOOD_APK"
+    echo "// changed" >> "$REPO/receiver/build.gradle.kts"
     # shellcheck disable=SC2046
-    keys=$(all_keys | tr ' ' '\n' | grep -v "^$missing=" | tr '\n' ' ')
-    # shellcheck disable=SC2086
-    expect_fail "missing $missing" "$missing is not set" no $keys
+    expect_fail "$store: changed file refused" "$store" "uncommitted changes" no $(all_keys)
+
+    setup "$GOOD_APK"
+    echo "notes" > "$REPO/receiver/new-file.txt"
+    # shellcheck disable=SC2046
+    expect_fail "$store: untracked file refused" "$store" "uncommitted changes" no $(all_keys)
+
+    setup "$GOOD_APK"
+    echo "// later" >> "$REPO/receiver/build.gradle.kts"
+    git -C "$REPO" commit -q -am "after the release"
+    git -C "$REPO" push -q origin HEAD:refs/heads/main
+    # shellcheck disable=SC2046
+    expect_fail "$store: commit after the tag refused" "$store" "HEAD is not tagged v0.1.5" no $(all_keys)
 done
 
-setup "$GOOD_APK" "$GOOD_AAB"
-# shellcheck disable=SC2086
-expect_fail "empty password" "AIRRELAY_UPLOAD_KEYSTORE_PASSWORD is not set" no $(all_keys) AIRRELAY_UPLOAD_KEYSTORE_PASSWORD=
+setup "$GOOD_APK"
+git -C "$REPO" tag -d v0.1.5 > /dev/null
+git -C "$REPO" tag v0.1.4
+# shellcheck disable=SC2046
+expect_fail "play: tag of another version refused" play "HEAD is not tagged v0.1.5" no $(all_keys)
 
-setup "$GOOD_APK" "$GOOD_AAB"
-# shellcheck disable=SC2086
-expect_fail "keystore file missing" "does not exist" no $(all_keys) AIRRELAY_UPLOAD_KEYSTORE="$SCRATCH/none.jks"
+setup "$GOOD_APK"
+git -C "$REPO" push -q origin :refs/tags/v0.1.5
+# shellcheck disable=SC2046
+expect_fail "play: tag only local, not on origin refused" play "tag v0.1.5 is not on origin" no $(all_keys)
 
-setup "$DEBUG_APK" "$GOOD_AAB"
-# shellcheck disable=SC2086
-expect_fail "APK with debug certificate" "apk is signed with the Android debug certificate" yes $(all_keys)
+# the tag moved locally after it was pushed: origin still shows the old commit as v0.1.5
+setup "$GOOD_APK"
+echo "// fix" >> "$REPO/receiver/build.gradle.kts"
+git -C "$REPO" commit -q -am "fix after tagging"
+git -C "$REPO" tag -f v0.1.5 > /dev/null
+# shellcheck disable=SC2046
+expect_fail "play: tag on origin at another commit refused" play "tag v0.1.5 is not on origin at HEAD" no $(all_keys)
 
-setup "Signer #1 certificate DN: CN=Someone Else\nSigner #1 certificate SHA-256 digest: 00" "$GOOD_AAB"
-# shellcheck disable=SC2086
-expect_fail "APK with a foreign key" "is not signed with the upload key" yes $(all_keys)
+setup "$GOOD_APK"
+git -C "$REPO" remote set-url origin "$SCRATCH/no-such-origin.git"
+# shellcheck disable=SC2046
+expect_fail "play: unreachable origin refused" play "origin not reachable" no $(all_keys)
+
+# the old switches around the source check are gone
+setup "$GOOD_APK"
+echo "// later" >> "$REPO/receiver/build.gradle.kts"
+git -C "$REPO" commit -q -am "after the release"
+# shellcheck disable=SC2046
+expect_fail "no switch skips the source check" play "HEAD is not tagged v0.1.5" no $(all_keys) AIRRELAY_ALLOW_UNTAGGED=1
+
+# --- play ------------------------------------------------------------------------------------
+
+for missing in AIRRELAY_UPLOAD_KEYSTORE AIRRELAY_UPLOAD_KEYSTORE_PASSWORD AIRRELAY_UPLOAD_KEY_ALIAS AIRRELAY_UPLOAD_KEY_PASSWORD; do
+    setup "$GOOD_APK"
+    keys=$(all_keys | tr ' ' '\n' | grep -v "^$missing=" | tr '\n' ' ')
+    # shellcheck disable=SC2086
+    expect_fail "play: missing $missing" play "$missing is not set" no $keys
+done
+
+setup "$GOOD_APK"
+# shellcheck disable=SC2046
+expect_fail "play: empty password" play "AIRRELAY_UPLOAD_KEYSTORE_PASSWORD is not set" no $(all_keys) AIRRELAY_UPLOAD_KEYSTORE_PASSWORD=
+
+setup "$GOOD_APK"
+# shellcheck disable=SC2046
+expect_fail "play: keystore file missing" play "does not exist" no $(all_keys) AIRRELAY_UPLOAD_KEYSTORE="$SCRATCH/none.jks"
+
+setup "$DEBUG_APK"
+# shellcheck disable=SC2046
+expect_fail "APK with debug certificate" play "apk is signed with the Android debug certificate" yes $(all_keys)
+
+setup "$FOREIGN_APK"
+# shellcheck disable=SC2046
+expect_fail "APK with a foreign key" play "apk is not signed with the upload key" yes $(all_keys)
 
 setup "$GOOD_APK" "$DEBUG_AAB"
-# shellcheck disable=SC2086
-expect_fail "AAB with debug certificate" "aab is signed with the Android debug certificate" yes $(all_keys)
+# shellcheck disable=SC2046
+expect_fail "AAB with debug certificate" play "aab is signed with the Android debug certificate" yes $(all_keys)
 
 setup "$GOOD_APK" "jar is unsigned."
-# shellcheck disable=SC2086
-expect_fail "unsigned AAB" "has no valid signature" yes $(all_keys)
+# shellcheck disable=SC2046
+expect_fail "unsigned AAB" play "has no valid signature" yes $(all_keys)
 
-setup "$GOOD_APK" "X.509, CN=Someone Else\njar verified." "$FOREIGN_KEYTOOL"
-# shellcheck disable=SC2086
-expect_fail "AAB with a foreign key" "aab is not signed with the upload key" yes $(all_keys)
+setup "$GOOD_APK" "$FOREIGN_AAB" "$FOREIGN_KEYTOOL"
+# shellcheck disable=SC2046
+expect_fail "AAB with a foreign key" play "aab is not signed with the upload key" yes $(all_keys)
+
+# point 4: the expected certificate is fixed in the script. APK and bundle both carry a foreign
+# key and the environment names exactly that key: still refused.
+setup "$FOREIGN_APK" "$FOREIGN_AAB" "$FOREIGN_KEYTOOL"
+# shellcheck disable=SC2046
+expect_fail "play: certificate from the environment ignored" play "is not signed with the upload key" yes \
+    $(all_keys) AIRRELAY_UPLOAD_CERT_SHA256="$FOREIGN_SHA"
+
+setup "$GOOD_APK" "$GOOD_AAB" "$GOOD_KEYTOOL" "lib/armeabi-v7a/libairrelay_playfair.so"
+# shellcheck disable=SC2046
+expect_fail "play: helper missing for arm64-v8a" play "playfair helper missing for arm64-v8a" yes $(all_keys)
 
 # Positive control: with everything in order the Play path ends with 0, builds APK and bundle and
 # forbids the debug fallback. Without it the failure cases above could pass for a script that
-# always fails. unzip, ls and aapt2 are stand-ins too, the real build outputs are never read.
-setup "$GOOD_APK" "$GOOD_AAB"
-printf '#!/bin/bash\necho "$* REQUIRE=${AIRRELAY_REQUIRE_UPLOAD_KEY:-}" >> "%s"\n' "$SCRATCH/fake/gradle.log" > "$SCRATCH/fake/gradlew"
-mkdir -p "$SCRATCH/fake/bin"
-# a real APK listing goes on long after the line grep looks for: grep -q stops reading, unzip dies of
-# SIGPIPE, and under pipefail a pipe straight into grep -q reads as "missing" (20:00, 30.11.2026)
-printf '#!/bin/bash\necho "lib/armeabi-v7a/libairrelay_playfair.so"\necho "lib/arm64-v8a/libairrelay_playfair.so"\nfor i in $(seq 1 20000); do echo "  1234  01-01-1981 01:01   res/drawable/filler_$i.png"; done\n' > "$SCRATCH/fake/bin/unzip"
-chmod +x "$SCRATCH/fake/bin/unzip"
-stub "$SCRATCH/fake/bin/ls" "(listing)"
-stub "$SCRATCH/fake/sdk/build-tools/36.0.0/aapt2" "A: android:extractNativeLibs=(type 0x12)0xffffffff"
-rc=0
+# always fails.
+setup "$GOOD_APK"
 # shellcheck disable=SC2046
-run_play PATH="$SCRATCH/fake/bin:$PATH" $(all_keys) || rc=$?
-if [ "$rc" = 0 ] && grep -q "OK: Play APK and AAB signed with the upload key" "$SCRATCH/out.txt" \
-    && grep -q "^:receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1$" "$SCRATCH/fake/gradle.log"; then
-    echo "ok   everything in order: APK and bundle built without debug fallback"
-else
-    echo "FAIL everything in order: exit code $rc" >&2
-    cat "$SCRATCH/out.txt" "$SCRATCH/fake/gradle.log" >&2
+expect_ok "everything in order: APK and bundle built without debug fallback" play \
+    ":receiver:assemblePlayRelease :receiver:bundlePlayRelease --console=plain REQUIRE=1 PW=set" $(all_keys)
+
+# --- amazon (point 1) ------------------------------------------------------------------------
+
+setup "$GOOD_APK" "" "" "$BOTH_HELPERS\nassets/amazon.sdktester.json\nassets/AppstoreAuthenticationKey.pem"
+expect_fail "amazon: App Tester file in the APK" amazon "an App Tester file is inside the release APK" yes
+
+setup "$GOOD_APK" "" "" "$BOTH_HELPERS"
+expect_fail "amazon: Amazon key missing in the APK" amazon "AppstoreAuthenticationKey.pem is not inside" yes
+
+setup "$FOREIGN_APK"
+expect_fail "amazon: APK with a foreign key" amazon "apk is not signed with the upload key" yes
+
+setup "$GOOD_APK" "" "" "lib/arm64-v8a/libairrelay_playfair.so\nassets/AppstoreAuthenticationKey.pem"
+expect_fail "amazon: helper missing for armeabi-v7a" amazon "playfair helper missing for armeabi-v7a" yes
+
+setup "$GOOD_APK" "" "" "" ""
+expect_fail "amazon: no password in the keychain" amazon "no keystore password in the keychain" no
+
+setup "$GOOD_APK"
+git -C "$REPO" rm -q receiver/src/amazon/assets/AppstoreAuthenticationKey.pem
+git -C "$REPO" commit -q -m "without the key"
+git -C "$REPO" tag -f v0.1.5 > /dev/null
+git -C "$REPO" push -q -f origin HEAD:refs/heads/main refs/tags/v0.1.5
+expect_fail "amazon: Amazon key missing in the source" amazon "AppstoreAuthenticationKey.pem is missing" no \
+    AIRRELAY_ALLOW_MISSING_PEM=1
+
+# a new key from the console is taken over into the tree, and the build stops until it is
+# committed and tagged: the store build never contains a key the tag does not
+setup "$GOOD_APK"
+mkdir -p "$SCRATCH/store/amazon"
+echo "-----BEGIN PUBLIC KEY----- new" > "$SCRATCH/store/amazon/AppstoreAuthenticationKey.pem"
+expect_fail "amazon: new key taken over, build stops until committed" amazon "uncommitted changes" no
+if ! cmp -s "$SCRATCH/store/amazon/AppstoreAuthenticationKey.pem" "$REPO/receiver/src/amazon/assets/AppstoreAuthenticationKey.pem"; then
+    echo "FAIL amazon: the new key was not taken over" >&2
     failures=$((failures + 1))
 fi
+
+setup "$GOOD_APK"
+expect_ok "amazon: everything in order" amazon ":receiver:assembleAmazonRelease --console=plain REQUIRE=1 PW=set"
 
 if [ "$failures" != 0 ]; then
     echo "$failures check(s) failed" >&2
