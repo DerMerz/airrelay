@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">レシーバー</string>
+    <string name="notification_title">画面レシーバーがオンです</string>
+    <string name="notification_text">iPhone・iPadから接続できます</string>
+
+    <string name="status_starting">起動中</string>
+    <string name="status_ready">ミラーリング可能</string>
+    <string name="status_audio">音声を再生中</string>
+    <string name="status_problem">準備未完了</string>
+    <string name="status_locked">ロック中</string>
+
+    <string name="step_control_center">iPhoneまたはiPadでコントロールセンターを開きます。</string>
+    <string name="step_mirroring">「画面ミラーリング」をタップします。</string>
+    <string name="step_choose">「%1$s」を選択。</string>
+    <string name="ip_address">IPアドレス %1$s</string>
+
+    <string name="connecting">接続中…</string>
+    <string name="stop_hint">もう一度「戻る」を押すとミラーリングを停止します</string>
+    <string name="wifi_weak">Wi-Fiが弱いため、映像が途切れることがあります。Wi-Fi中継機が効果的です。</string>
+    <string name="wifi_busy_24ghz">2.4 GHzのWi-Fiでは映像が途切れます。5 GHzのほうが滑らかです。</string>
+
+    <string name="audio_body">iPhoneまたはiPadの音声をこのテレビで再生しています。</string>
+
+    <string name="no_network_title">ネット未接続</string>
+    <string name="no_network_body">このFire TVはネットワークに接続されていません。iPhoneまたはiPadと同じWi-Fiに接続してください。</string>
+    <string name="start_failed_title">レシーバーを起動できません</string>
+    <string name="port_in_use_body">このFire TVの別のアプリが画面ミラーリング用のネットワークポートを使用しています。他のミラーリングアプリを終了して、もう一度お試しください。</string>
+    <string name="start_failed_body">起動中にエラーが発生しました。もう一度お試しください。解決しない場合は、Fire TVを再起動してください。</string>
+    <string name="locked_body">このレシーバーのロック解除が必要です。</string>
+    <string name="retry">再試行</string>
+    <string name="network_settings">ネットワーク設定</string>
+
+    <string name="licenses">ライセンス</string>
+    <string name="licenses_intro">このアプリはフリーソフトウェアです。GNU General Public License バージョン3の条件に従って再配布および改変できます。本アプリは一切の保証なしで提供されます。\n\nソースコード: %1$s\n\n含まれるソフトウェア:\n• android-airplay-server（jqssun作、GPL-3.0）、本アプリの基盤\n• UxPlay（GPL-3.0）、RPiPlayとShairPlay（LGPL-2.1以降）およびplayfair（GPL）の一部を含む\n• libplist（LGPL-2.1以降）\n• llhttp（MIT）\n• OpenSSL（Apache-2.0）\n• FFmpeg、ALACデコーダーのみ（LGPL-2.1以降）\n• Oboe（Apache-2.0）\n• AndroidX Media3（ExoPlayer）、AndroidX、Guava、Kotlin標準ライブラリ（Apache-2.0）、Checker Frameworkのアノテーション（MIT）\n\niPhoneおよびiPadはApple Inc.の商標です。Fire TVはAmazon.com, Inc.またはその関連会社の商標です。本アプリはAppleおよびAmazonとは関係ありません。\n\n以下にGNU General Public License バージョン3の全文（英語）を掲載します。</string>
+
+    <string name="offer_headline_trial_days">%1$d日間無料でお試し</string>
+    <string name="offer_headline_trial">無料でお試し</string>
+    <string name="offer_headline">画面ミラーリングをアンロック</string>
+    <string name="offer_renewal">ミラーリングにはサブスクリプションが必要です。自動更新され、Amazonアカウントでいつでも解約できます。</string>
+    <string name="term_yearly">年額</string>
+    <string name="term_monthly">月額</string>
+    <string name="price_trial_days_yearly">%1$d日間無料、その後%2$s/年</string>
+    <string name="price_trial_days_monthly">%1$d日間無料、その後%2$s/月</string>
+    <string name="price_trial_yearly">無料体験後、%1$s/年</string>
+    <string name="price_trial_monthly">無料体験後、%1$s/月</string>
+    <string name="price_yearly">%1$s/年</string>
+    <string name="price_monthly">%1$s/月</string>
+    <string name="price_unknown">Amazonの表示価格</string>
+    <string name="yearly_compare_percent">月あたり%1$s、月額より%2$d%%お得</string>
+    <string name="yearly_compare">月あたり%1$s</string>
+    <string name="restore">購入を復元</string>
+    <string name="attempt_refused">iPhoneまたはiPadがこのテレビへのミラーリングを試みました。ミラーリングには有効なサブスクリプションが必要です。</string>
+    <string name="checking_headline">Amazonでサブスクリプションを確認中…</string>
+    <string name="checking_body">少々お待ちください。</string>
+    <string name="unreachable_headline">Amazonに接続できません</string>
+    <string name="unreachable_body">現在サブスクリプションを確認できません。このFire TVのインターネット接続を確認して、もう一度お試しください。</string>
+    <string name="overdue_headline">サブスクリプションの確認が必要です</string>
+    <string name="overdue_body">3日以上Amazonで確認できていません。このFire TVをインターネットに接続すると、すぐにミラーリングを再開できます。</string>
+    <string name="msg_working">お待ちください…</string>
+    <string name="msg_purchase_cancelled">購入はキャンセルされました。料金は請求されていません。</string>
+    <string name="msg_product_not_found">このサブスクリプションは現在Amazonで利用できません。後でお試しください。</string>
+    <string name="msg_already_subscribed">このサブスクリプションは購入済みです。復元しています…</string>
+    <string name="msg_amazon_unreachable">現在Amazonに接続できません。インターネット接続を確認して、もう一度お試しください。</string>
+    <string name="msg_pending">購入は承認待ちです。承認されるとすぐにミラーリングを利用できます。</string>
+    <string name="msg_nothing_to_restore">Amazonアカウントに有効なサブスクリプションがありません。</string>
+    <string name="restored">サブスクリプションを復元しました。ミラーリングできます。</string>
+    <string name="subscription_info">サブスクリプションの管理・解約はAmazonアカウントで：Amazonウェブサイトの アカウントサービス &gt; アプリライブラリと端末の管理 &gt; 定期購読、またはAmazonアプリストアアプリの マイアプリ &gt; 定期購読。解約後も、支払い済みの期間が終わるまで利用できます。</string>
+
+    <string name="alert_channel">ミラーリング</string>
+    <string name="alert_mirroring">iPhoneまたはiPadがミラーリング中です。開いて表示します。</string>
+    <string name="alert_refused">iPhoneまたはiPadがミラーリングを求めています。サブスクリプションが必要です。</string>
+    <string name="video_not_playable">このビデオは直接再生できません。iPhoneまたはiPadのコントロールセンターで「画面ミラーリング」を選択してください。</string>
+</resources>

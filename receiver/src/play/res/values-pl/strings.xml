@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_network_body">Ten telewizor nie jest połączony z siecią. Połącz go z tą samą siecią Wi-Fi co iPhone lub iPad.</string>
+    <string name="port_in_use_body">Inna aplikacja na tym telewizorze używa portu sieciowego do powielania ekranu. Zamknij inne aplikacje do powielania i spróbuj ponownie.</string>
+    <string name="start_failed_body">Błąd podczas uruchamiania. Spróbuj ponownie. Jeśli to nie pomoże, uruchom ponownie telewizor.</string>
+    <string name="licenses_intro">Ta aplikacja jest wolnym oprogramowaniem. Możesz ją rozpowszechniać i modyfikować na warunkach GNU General Public License w wersji 3. Jest udostępniana bez żadnej gwarancji.\n\nKod źródłowy: %1$s\n\nZawarte oprogramowanie:\n• android-airplay-server autorstwa jqssun (GPL-3.0), podstawa tej aplikacji\n• UxPlay (GPL-3.0), z częściami RPiPlay i ShairPlay (LGPL-2.1 lub nowsza) oraz playfair (GPL)\n• libplist (LGPL-2.1 lub nowsza)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, tylko dekoder ALAC (LGPL-2.1 lub nowsza)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava i biblioteka standardowa Kotlin (Apache-2.0), adnotacje Checker Framework (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone i iPad są znakami towarowymi Apple Inc. Google Play jest znakiem towarowym Google LLC. Ta aplikacja nie jest powiązana z Apple ani Google.\n\nPoniżej pełny tekst GNU General Public License w wersji 3 (po angielsku).</string>
+    <string name="offer_renewal">Powielanie wymaga subskrypcji. Odnawia się sama; anulujesz ją kiedy chcesz w Google Play.</string>
+    <string name="price_unknown">Cena według Google Play</string>
+    <string name="checking_headline">Sprawdzanie subskrypcji w Google Play …</string>
+    <string name="unreachable_headline">Brak połączenia z Google Play</string>
+    <string name="unreachable_body">Nie można teraz sprawdzić subskrypcji. Sprawdź połączenie internetowe tego telewizora i spróbuj ponownie.</string>
+    <string name="overdue_body">Od ponad 3 dni nie udało się jej potwierdzić w Google Play. Połącz ten telewizor z internetem, a powielanie od razu znów zadziała.</string>
+    <string name="msg_product_not_found">Ta subskrypcja jest teraz niedostępna w Google Play. Spróbuj ponownie później.</string>
+    <string name="msg_amazon_unreachable">Brak połączenia z Google Play. Sprawdź połączenie internetowe i spróbuj ponownie.</string>
+    <string name="msg_nothing_to_restore">Brak aktywnej subskrypcji na tym koncie Google.</string>
+    <string name="subscription_info">Subskrypcja: zarządzasz nią i anulujesz ją w aplikacji Google Play w sekcji Profil &gt; Płatności i subskrypcje &gt; Subskrypcje lub na play.google.com. Po anulowaniu subskrypcja działa do końca opłaconego okresu.</string>
+</resources>

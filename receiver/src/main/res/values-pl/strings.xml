@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Odbiornik</string>
+    <string name="notification_title">Odbiornik ekranu jest włączony</string>
+    <string name="notification_text">Gotowy na iPhone’a i iPada</string>
+
+    <string name="status_starting">Uruchamianie</string>
+    <string name="status_ready">Gotowy do powielania</string>
+    <string name="status_audio">Odtwarzanie dźwięku</string>
+    <string name="status_problem">Niegotowy</string>
+    <string name="status_locked">Zablokowany</string>
+
+    <string name="step_control_center">Na iPhonie lub iPadzie otwórz Centrum sterowania.</string>
+    <string name="step_mirroring">Stuknij „Powielanie ekranu”.</string>
+    <string name="step_choose">Wybierz „%1$s”.</string>
+    <string name="ip_address">Adres IP %1$s</string>
+
+    <string name="connecting">Łączenie …</string>
+    <string name="stop_hint">Naciśnij ponownie Wstecz, aby zakończyć powielanie</string>
+    <string name="wifi_weak">Słabe Wi-Fi: obraz może się zacinać. Pomoże wzmacniacz Wi-Fi.</string>
+    <string name="wifi_busy_24ghz">W sieci Wi-Fi 2,4 GHz obraz się zacina. Na 5 GHz działa płynniej.</string>
+
+    <string name="audio_body">Dźwięk z iPhone’a lub iPada jest odtwarzany na tym telewizorze.</string>
+
+    <string name="no_network_title">Brak sieci</string>
+    <string name="no_network_body">Ten Fire TV nie jest połączony z siecią. Połącz go z tą samą siecią Wi-Fi co iPhone lub iPad.</string>
+    <string name="start_failed_title">Odbiornik się nie uruchomił</string>
+    <string name="port_in_use_body">Inna aplikacja na tym Fire TV używa portu sieciowego do powielania ekranu. Zamknij inne aplikacje do powielania i spróbuj ponownie.</string>
+    <string name="start_failed_body">Podczas uruchamiania wystąpił błąd. Spróbuj ponownie. Jeśli to nie pomoże, uruchom ponownie Fire TV.</string>
+    <string name="locked_body">Ten odbiornik trzeba odblokować.</string>
+    <string name="retry">Spróbuj ponownie</string>
+    <string name="network_settings">Ustawienia sieci</string>
+
+    <string name="licenses">Licencje</string>
+    <string name="licenses_intro">Ta aplikacja jest wolnym oprogramowaniem. Możesz ją rozpowszechniać i modyfikować na warunkach GNU General Public License w wersji 3. Jest udostępniana bez żadnej gwarancji.\n\nKod źródłowy: %1$s\n\nZawarte oprogramowanie:\n• android-airplay-server autorstwa jqssun (GPL-3.0), podstawa tej aplikacji\n• UxPlay (GPL-3.0), z częściami RPiPlay i ShairPlay (LGPL-2.1 lub nowsza) oraz playfair (GPL)\n• libplist (LGPL-2.1 lub nowsza)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, tylko dekoder ALAC (LGPL-2.1 lub nowsza)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava i biblioteka standardowa Kotlin (Apache-2.0), adnotacje Checker Framework (MIT)\n\niPhone i iPad są znakami towarowymi Apple Inc. Fire TV jest znakiem towarowym Amazon.com, Inc. lub podmiotów powiązanych. Ta aplikacja nie jest powiązana z Apple ani Amazon.\n\nPoniżej pełny tekst GNU General Public License w wersji 3 (po angielsku).</string>
+
+    <string name="offer_headline_trial_days">Wypróbuj %1$d dni za darmo</string>
+    <string name="offer_headline_trial">Wypróbuj za darmo</string>
+    <string name="offer_headline">Odblokuj powielanie ekranu</string>
+    <string name="offer_renewal">Powielanie wymaga subskrypcji. Odnawia się automatycznie, anulujesz ją w każdej chwili na koncie Amazon.</string>
+    <string name="term_yearly">Rocznie</string>
+    <string name="term_monthly">Miesięcznie</string>
+    <string name="price_trial_days_yearly">%1$d dni za darmo, potem %2$s/rok</string>
+    <string name="price_trial_days_monthly">%1$d dni gratis, potem %2$s/mies.</string>
+    <string name="price_trial_yearly">Okres próbny, potem %1$s/rok</string>
+    <string name="price_trial_monthly">Okres próbny, potem %1$s/mies.</string>
+    <string name="price_yearly">%1$s/rok</string>
+    <string name="price_monthly">%1$s/mies.</string>
+    <string name="price_unknown">Cena według Amazon</string>
+    <string name="yearly_compare_percent">%1$s miesięcznie, %2$d%% taniej</string>
+    <string name="yearly_compare">%1$s/mies.</string>
+    <string name="restore">Przywróć zakup</string>
+    <string name="attempt_refused">iPhone lub iPad próbował właśnie powielać ekran na ten telewizor. Wymaga to aktywnej subskrypcji.</string>
+    <string name="checking_headline">Sprawdzanie subskrypcji w Amazon …</string>
+    <string name="checking_body">To chwilę potrwa.</string>
+    <string name="unreachable_headline">Brak połączenia z Amazon</string>
+    <string name="unreachable_body">Nie można teraz sprawdzić subskrypcji. Sprawdź połączenie internetowe tego Fire TV i spróbuj ponownie.</string>
+    <string name="overdue_headline">Subskrypcja wymaga potwierdzenia</string>
+    <string name="overdue_body">Od ponad 3 dni nie udało się jej potwierdzić w Amazon. Połącz ten Fire TV z internetem, a powielanie od razu znów zadziała.</string>
+    <string name="msg_working">Chwileczkę …</string>
+    <string name="msg_purchase_cancelled">Zakup został anulowany. Nie pobrano żadnej opłaty.</string>
+    <string name="msg_product_not_found">Ta subskrypcja jest teraz niedostępna w Amazon. Spróbuj ponownie później.</string>
+    <string name="msg_already_subscribed">Masz już tę subskrypcję. Przywracanie …</string>
+    <string name="msg_amazon_unreachable">Brak połączenia z Amazon. Sprawdź połączenie internetowe i spróbuj ponownie.</string>
+    <string name="msg_pending">Zakup czeka na zatwierdzenie. Po zatwierdzeniu od razu możesz powielać ekran.</string>
+    <string name="msg_nothing_to_restore">Brak aktywnej subskrypcji na tym koncie Amazon.</string>
+    <string name="restored">Subskrypcja przywrócona. Możesz już powielać ekran.</string>
+    <string name="subscription_info">Subskrypcją zarządzasz i anulujesz ją na koncie Amazon: na stronie Amazon w sekcji Twoje konto &gt; Twoje aplikacje &gt; Twoje subskrypcje lub w aplikacji Amazon Appstore w sekcji Moje aplikacje &gt; Subskrypcje. Po anulowaniu działa do końca opłaconego okresu.</string>
+
+    <string name="alert_channel">Powielanie</string>
+    <string name="alert_mirroring">iPhone lub iPad powiela ekran. Otwórz, aby wyświetlić.</string>
+    <string name="alert_refused">iPhone lub iPad chce powielać ekran. Wymaga to subskrypcji.</string>
+    <string name="video_not_playable">Tego wideo nie można odtworzyć bezpośrednio. Na iPhonie lub iPadzie wybierz Powielanie ekranu w Centrum sterowania.</string>
+</resources>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Receptor</string>
+    <string name="notification_title">Receptor de pantalla activo</string>
+    <string name="notification_text">Listo para iPhone y iPad</string>
+
+    <string name="status_starting">Iniciando</string>
+    <string name="status_ready">Listo para duplicar</string>
+    <string name="status_audio">Reproduciendo audio</string>
+    <string name="status_problem">No está listo</string>
+    <string name="status_locked">No desbloqueado</string>
+
+    <string name="step_control_center">En tu iPhone o iPad, abre el Centro de control.</string>
+    <string name="step_mirroring">Toca “Duplicar pantalla”.</string>
+    <string name="step_choose">Elige “%1$s”.</string>
+    <string name="ip_address">Dirección IP %1$s</string>
+
+    <string name="connecting">Conectando…</string>
+    <string name="stop_hint">Pulsa Atrás otra vez para dejar de duplicar</string>
+    <string name="wifi_weak">Wi-Fi débil: la imagen puede entrecortarse. Un repetidor Wi-Fi ayuda.</string>
+    <string name="wifi_busy_24ghz">La imagen va a tirones en Wi-Fi de 2,4 GHz. Con 5 GHz, más fluida.</string>
+
+    <string name="audio_body">El sonido de tu iPhone o iPad se reproduce en este televisor.</string>
+
+    <string name="no_network_title">Sin red</string>
+    <string name="no_network_body">Este Fire TV no está conectado a ninguna red. Conéctalo a la misma Wi-Fi que tu iPhone o iPad.</string>
+    <string name="start_failed_title">El receptor no arranca</string>
+    <string name="port_in_use_body">Otra app de este Fire TV está usando el puerto de red para duplicar la pantalla. Cierra otras apps de duplicación e inténtalo de nuevo.</string>
+    <string name="start_failed_body">Algo falló al iniciar. Inténtalo de nuevo. Si no funciona, reinicia el Fire TV.</string>
+    <string name="locked_body">Hay que desbloquear este receptor.</string>
+    <string name="retry">Reintentar</string>
+    <string name="network_settings">Configuración de red</string>
+
+    <string name="licenses">Licencias</string>
+    <string name="licenses_intro">Esta app es software libre. Puedes redistribuirla y modificarla según los términos de la GNU General Public License, versión 3. Se ofrece sin ninguna garantía.\n\nCódigo fuente: %1$s\n\nSoftware incluido:\n• android-airplay-server de jqssun (GPL-3.0), base de esta app\n• UxPlay (GPL-3.0), con partes de RPiPlay y ShairPlay (LGPL-2.1 o posterior) y playfair (GPL)\n• libplist (LGPL-2.1 o posterior)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, solo el decodificador ALAC (LGPL-2.1 o posterior)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava y la biblioteca estándar de Kotlin (Apache-2.0), anotaciones de Checker Framework (MIT)\n\niPhone y iPad son marcas comerciales de Apple Inc. Fire TV es una marca comercial de Amazon.com, Inc. o sus filiales. Esta app no está afiliada a Apple ni a Amazon.\n\nA continuación figura el texto completo de la GNU General Public License, versión 3 (en inglés).</string>
+
+    <string name="offer_headline_trial_days">Prueba %1$d días gratis</string>
+    <string name="offer_headline_trial">Pruébalo gratis</string>
+    <string name="offer_headline">Desbloquea la duplicación de pantalla</string>
+    <string name="offer_renewal">Duplicar requiere suscripción. Se renueva sola; cancélala cuando quieras en tu cuenta de Amazon.</string>
+    <string name="term_yearly">Anual</string>
+    <string name="term_monthly">Mensual</string>
+    <string name="price_trial_days_yearly">%1$d días gratis, luego %2$s/año</string>
+    <string name="price_trial_days_monthly">%1$d días gratis, luego %2$s/mes</string>
+    <string name="price_trial_yearly">Prueba gratis, luego %1$s/año</string>
+    <string name="price_trial_monthly">Prueba gratis, luego %1$s/mes</string>
+    <string name="price_yearly">%1$s/año</string>
+    <string name="price_monthly">%1$s/mes</string>
+    <string name="price_unknown">Precio según Amazon</string>
+    <string name="yearly_compare_percent">%1$s al mes, un %2$d&#160;%% menos que mensual</string>
+    <string name="yearly_compare">%1$s al mes</string>
+    <string name="restore">Restaurar compra</string>
+    <string name="attempt_refused">Un iPhone o iPad acaba de intentar duplicar su pantalla en este televisor. Para duplicar necesitas una suscripción activa.</string>
+    <string name="checking_headline">Comprobando tu suscripción con Amazon…</string>
+    <string name="checking_body">Esto tarda un momento.</string>
+    <string name="unreachable_headline">No se puede conectar con Amazon</string>
+    <string name="unreachable_body">Ahora mismo no se puede comprobar tu suscripción. Revisa la conexión a internet de este Fire TV e inténtalo de nuevo.</string>
+    <string name="overdue_headline">Tu suscripción debe confirmarse</string>
+    <string name="overdue_body">No se ha podido confirmar con Amazon durante más de 3 días. Conecta este Fire TV a internet y podrás volver a duplicar al instante.</string>
+    <string name="msg_working">Un momento…</string>
+    <string name="msg_purchase_cancelled">Se ha cancelado la compra. No se te ha cobrado nada.</string>
+    <string name="msg_product_not_found">Esta suscripción no está disponible en Amazon ahora mismo. Inténtalo más tarde.</string>
+    <string name="msg_already_subscribed">Ya tienes esta suscripción. Restaurándola…</string>
+    <string name="msg_amazon_unreachable">Ahora mismo no se puede conectar con Amazon. Revisa la conexión a internet e inténtalo de nuevo.</string>
+    <string name="msg_pending">La compra está pendiente de aprobación. Podrás duplicar en cuanto se apruebe.</string>
+    <string name="msg_nothing_to_restore">No hay ninguna suscripción activa en esta cuenta de Amazon.</string>
+    <string name="restored">Suscripción restaurada. Ya puedes duplicar la pantalla.</string>
+    <string name="subscription_info">Suscripción: gestiónala o cancélala en tu cuenta de Amazon, en la web de Amazon en Mi cuenta &gt; Mis aplicaciones &gt; Mis suscripciones, o en la app Amazon Appstore en Mis aplicaciones &gt; Suscripciones. Si cancelas, la suscripción sigue activa hasta el final del periodo pagado.</string>
+
+    <string name="alert_channel">Duplicación</string>
+    <string name="alert_mirroring">Un iPhone o iPad está duplicando su pantalla. Abre para verla.</string>
+    <string name="alert_refused">Un iPhone o iPad quiere duplicar su pantalla. Necesitas una suscripción.</string>
+    <string name="video_not_playable">Este vídeo no se puede reproducir directamente. En el iPhone o iPad, elige Duplicar pantalla en el Centro de control.</string>
+</resources>

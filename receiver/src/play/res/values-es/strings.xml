@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_network_body">Este televisor no está conectado a ninguna red. Conéctalo a la misma Wi-Fi que tu iPhone o iPad.</string>
+    <string name="port_in_use_body">Otra app de este televisor está usando el puerto de red para duplicar la pantalla. Cierra otras apps de duplicación e inténtalo de nuevo.</string>
+    <string name="start_failed_body">Algo falló al iniciar. Inténtalo de nuevo. Si no funciona, reinicia el televisor.</string>
+    <string name="licenses_intro">Esta app es software libre. Puedes redistribuirla y modificarla según los términos de la GNU General Public License, versión 3. Se ofrece sin ninguna garantía.\n\nCódigo fuente: %1$s\n\nSoftware incluido:\n• android-airplay-server de jqssun (GPL-3.0), base de esta app\n• UxPlay (GPL-3.0), con partes de RPiPlay y ShairPlay (LGPL-2.1 o posterior) y playfair (GPL)\n• libplist (LGPL-2.1 o posterior)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, solo el decodificador ALAC (LGPL-2.1 o posterior)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava y la biblioteca estándar de Kotlin (Apache-2.0), anotaciones de Checker Framework (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone y iPad son marcas comerciales de Apple Inc. Google Play es una marca comercial de Google LLC. Esta app no está afiliada a Apple ni a Google.\n\nA continuación figura el texto completo de la GNU General Public License, versión 3 (en inglés).</string>
+    <string name="offer_renewal">Duplicar requiere suscripción. Se renueva sola; cancélala cuando quieras en Google Play.</string>
+    <string name="price_unknown">Precio según Google Play</string>
+    <string name="checking_headline">Comprobando tu suscripción con Google Play…</string>
+    <string name="unreachable_headline">No se puede conectar con Google Play</string>
+    <string name="unreachable_body">Ahora mismo no se puede comprobar tu suscripción. Revisa la conexión a internet de este televisor e inténtalo de nuevo.</string>
+    <string name="overdue_body">No se ha podido confirmar con Google Play durante más de 3 días. Conecta este televisor a internet y podrás volver a duplicar al instante.</string>
+    <string name="msg_product_not_found">Esta suscripción no está disponible en Google Play ahora mismo. Inténtalo más tarde.</string>
+    <string name="msg_amazon_unreachable">Ahora mismo no se puede conectar con Google Play. Revisa la conexión a internet e inténtalo de nuevo.</string>
+    <string name="msg_nothing_to_restore">No hay ninguna suscripción activa en esta cuenta de Google.</string>
+    <string name="subscription_info">Suscripción: gestiónala o cancélala en la app Google Play en Perfil &gt; Pagos y suscripciones &gt; Suscripciones, o en play.google.com. Si cancelas, la suscripción sigue activa hasta el final del periodo pagado.</string>
+</resources>

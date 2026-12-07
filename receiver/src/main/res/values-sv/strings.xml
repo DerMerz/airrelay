@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Mottagare</string>
+    <string name="notification_title">Skärmmottagaren är på</string>
+    <string name="notification_text">Redo för iPhone och iPad</string>
+
+    <string name="status_starting">Startar</string>
+    <string name="status_ready">Redo att dubblera</string>
+    <string name="status_audio">Spelar upp ljud</string>
+    <string name="status_problem">Inte redo</string>
+    <string name="status_locked">Inte upplåst</string>
+
+    <string name="step_control_center">Öppna Kontrollcenter på din iPhone eller iPad.</string>
+    <string name="step_mirroring">Tryck på ”Skärmdubblering”.</string>
+    <string name="step_choose">Välj ”%1$s”.</string>
+    <string name="ip_address">IP-adress %1$s</string>
+
+    <string name="connecting">Ansluter …</string>
+    <string name="stop_hint">Tryck på Bakåt igen för att avsluta dubbleringen</string>
+    <string name="wifi_weak">Svagt wifi: bilden kan hacka. En wifi-förstärkare hjälper.</string>
+    <string name="wifi_busy_24ghz">På 2,4 GHz-wifi hackar bilden. Med 5 GHz går det smidigare.</string>
+
+    <string name="audio_body">Ljudet från din iPhone eller iPad spelas upp på den här tv:n.</string>
+
+    <string name="no_network_title">Inget nätverk</string>
+    <string name="no_network_body">Den här Fire TV:n är inte ansluten till något nätverk. Anslut den till samma wifi som din iPhone eller iPad.</string>
+    <string name="start_failed_title">Mottagaren startar inte</string>
+    <string name="port_in_use_body">En annan app på den här Fire TV:n använder nätverksporten för skärmdubblering. Stäng andra dubbleringsappar och försök igen.</string>
+    <string name="start_failed_body">Något gick fel vid starten. Försök igen. Om det inte hjälper, starta om Fire TV:n.</string>
+    <string name="locked_body">Den här mottagaren måste låsas upp.</string>
+    <string name="retry">Försök igen</string>
+    <string name="network_settings">Nätverksinställningar</string>
+
+    <string name="licenses">Licenser</string>
+    <string name="licenses_intro">Den här appen är fri programvara. Du får sprida och ändra den enligt villkoren i GNU General Public License, version 3. Den levereras utan någon garanti.\n\nKällkod: %1$s\n\nIngående programvara:\n• android-airplay-server av jqssun (GPL-3.0), grunden för den här appen\n• UxPlay (GPL-3.0), med delar av RPiPlay och ShairPlay (LGPL-2.1 eller senare) samt playfair (GPL)\n• libplist (LGPL-2.1 eller senare)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, endast ALAC-avkodaren (LGPL-2.1 eller senare)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava och Kotlins standardbibliotek (Apache-2.0), Checker Framework-annoteringar (MIT)\n\niPhone och iPad är varumärken som tillhör Apple Inc. Fire TV är ett varumärke som tillhör Amazon.com, Inc. eller dess närstående bolag. Den här appen har ingen koppling till Apple eller Amazon.\n\nHär följer hela texten till GNU General Public License, version 3 (på engelska).</string>
+
+    <string name="offer_headline_trial_days">Prova gratis i %1$d dagar</string>
+    <string name="offer_headline_trial">Prova gratis</string>
+    <string name="offer_headline">Lås upp skärmdubblering</string>
+    <string name="offer_renewal">Dubblering kräver en prenumeration. Förnyas automatiskt, kan sägas upp när som helst i ditt Amazon-konto.</string>
+    <string name="term_yearly">Årsvis</string>
+    <string name="term_monthly">Månadsvis</string>
+    <string name="price_trial_days_yearly">%1$d dagar gratis, sedan %2$s/år</string>
+    <string name="price_trial_days_monthly">%1$d dagar gratis, sedan %2$s/mån</string>
+    <string name="price_trial_yearly">Gratis provperiod, sedan %1$s/år</string>
+    <string name="price_trial_monthly">Gratis provperiod, sedan %1$s/mån</string>
+    <string name="price_yearly">%1$s/år</string>
+    <string name="price_monthly">%1$s/mån</string>
+    <string name="price_unknown">Pris enligt Amazon</string>
+    <string name="yearly_compare_percent">%1$s i månaden, %2$d&#160;%% billigare</string>
+    <string name="yearly_compare">%1$s i månaden</string>
+    <string name="restore">Återställ köp</string>
+    <string name="attempt_refused">En iPhone eller iPad försökte nyss dubblera till den här tv:n. Det kräver en aktiv prenumeration.</string>
+    <string name="checking_headline">Kontrollerar prenumerationen hos Amazon …</string>
+    <string name="checking_body">Det tar en liten stund.</string>
+    <string name="unreachable_headline">Amazon kan inte nås</string>
+    <string name="unreachable_body">Din prenumeration kan inte kontrolleras just nu. Kontrollera internetanslutningen för den här Fire TV:n och försök igen.</string>
+    <string name="overdue_headline">Din prenumeration måste bekräftas</string>
+    <string name="overdue_body">Den har inte kunnat bekräftas hos Amazon på över 3 dagar. Anslut den här Fire TV:n till internet så fungerar dubbleringen direkt igen.</string>
+    <string name="msg_working">Ett ögonblick …</string>
+    <string name="msg_purchase_cancelled">Köpet avbröts. Du har inte debiterats.</string>
+    <string name="msg_product_not_found">Prenumerationen är inte tillgänglig hos Amazon just nu. Försök igen senare.</string>
+    <string name="msg_already_subscribed">Du har redan prenumerationen. Återställer den …</string>
+    <string name="msg_amazon_unreachable">Amazon kan inte nås just nu. Kontrollera internetanslutningen och försök igen.</string>
+    <string name="msg_pending">Köpet väntar på godkännande. Dubblering låses upp så snart det har godkänts.</string>
+    <string name="msg_nothing_to_restore">Ingen aktiv prenumeration på det här Amazon-kontot.</string>
+    <string name="restored">Prenumerationen har återställts. Nu kan du dubblera.</string>
+    <string name="subscription_info">Prenumeration: hantera eller säg upp den i ditt Amazon-konto, på Amazons webbplats under Ditt konto &gt; Dina appar &gt; Dina prenumerationer eller i Amazon Appstore-appen under Mina appar &gt; Prenumerationer. Om du säger upp den gäller prenumerationen till slutet av den betalda perioden.</string>
+
+    <string name="alert_channel">Dubblering</string>
+    <string name="alert_mirroring">En iPhone eller iPad dubblerar. Öppna för att visa.</string>
+    <string name="alert_refused">En iPhone eller iPad vill dubblera. Det kräver en prenumeration.</string>
+    <string name="video_not_playable">Videon kan inte spelas upp direkt. Välj Skärmdubblering i Kontrollcenter på din iPhone eller iPad.</string>
+</resources>

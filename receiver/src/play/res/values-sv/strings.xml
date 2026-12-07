@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_network_body">Den här tv:n är inte ansluten till något nätverk. Anslut den till samma wifi som din iPhone eller iPad.</string>
+    <string name="port_in_use_body">En annan app på den här tv:n använder nätverksporten för skärmdubblering. Stäng andra dubbleringsappar och försök igen.</string>
+    <string name="start_failed_body">Något gick fel vid starten. Försök igen. Om det inte hjälper, starta om tv:n.</string>
+    <string name="licenses_intro">Den här appen är fri programvara. Du får sprida och ändra den enligt villkoren i GNU General Public License, version 3. Den levereras utan någon garanti.\n\nKällkod: %1$s\n\nIngående programvara:\n• android-airplay-server av jqssun (GPL-3.0), grunden för den här appen\n• UxPlay (GPL-3.0), med delar av RPiPlay och ShairPlay (LGPL-2.1 eller senare) samt playfair (GPL)\n• libplist (LGPL-2.1 eller senare)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, endast ALAC-avkodaren (LGPL-2.1 eller senare)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava och Kotlins standardbibliotek (Apache-2.0), Checker Framework-annoteringar (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone och iPad är varumärken som tillhör Apple Inc. Google Play är ett varumärke som tillhör Google LLC. Den här appen har ingen koppling till Apple eller Google.\n\nHär följer hela texten till GNU General Public License, version 3 (på engelska).</string>
+    <string name="offer_renewal">Dubblering kräver prenumeration. Förnyas automatiskt, kan sägas upp när som helst i Google Play.</string>
+    <string name="price_unknown">Pris enligt Google Play</string>
+    <string name="checking_headline">Kontrollerar prenumerationen hos Google Play …</string>
+    <string name="unreachable_headline">Google Play kan inte nås</string>
+    <string name="unreachable_body">Din prenumeration kan inte kontrolleras just nu. Kontrollera internetanslutningen för den här tv:n och försök igen.</string>
+    <string name="overdue_body">Den har inte kunnat bekräftas hos Google Play på över 3 dagar. Anslut den här tv:n till internet så fungerar dubbleringen direkt igen.</string>
+    <string name="msg_product_not_found">Prenumerationen är inte tillgänglig hos Google Play just nu. Försök igen senare.</string>
+    <string name="msg_amazon_unreachable">Google Play kan inte nås just nu. Kontrollera internetanslutningen och försök igen.</string>
+    <string name="msg_nothing_to_restore">Ingen aktiv prenumeration på det här Google-kontot.</string>
+    <string name="subscription_info">Prenumeration: hantera eller säg upp den i Google Play-appen under Profil &gt; Betalningar och prenumerationer &gt; Prenumerationer eller på play.google.com. Uppsagd prenumeration gäller till slutet av den betalda perioden.</string>
+</resources>

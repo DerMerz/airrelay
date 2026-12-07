@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">रिसीवर</string>
+    <string name="notification_title">स्क्रीन रिसीवर चालू है</string>
+    <string name="notification_text">iPhone और iPad के लिए तैयार</string>
+
+    <string name="status_starting">शुरू हो रहा है</string>
+    <string name="status_ready">मिररिंग के लिए तैयार</string>
+    <string name="status_audio">आवाज़ चल रही है</string>
+    <string name="status_problem">तैयार नहीं</string>
+    <string name="status_locked">अनलॉक नहीं</string>
+
+    <string name="step_control_center">अपने iPhone या iPad पर कंट्रोल सेंटर खोलें।</string>
+    <string name="step_mirroring">“स्क्रीन मिररिंग” पर टैप करें।</string>
+    <string name="step_choose">“%1$s” चुनें।</string>
+    <string name="ip_address">IP पता %1$s</string>
+
+    <string name="connecting">कनेक्ट हो रहा है …</string>
+    <string name="stop_hint">मिररिंग रोकने के लिए फिर से बैक दबाएँ</string>
+    <string name="wifi_weak">कमज़ोर Wi-Fi: तस्वीर अटक सकती है। Wi-Fi एक्सटेंडर से मदद मिलेगी।</string>
+    <string name="wifi_busy_24ghz">2.4 GHz Wi-Fi पर तस्वीर अटकती है। 5 GHz पर यह ज़्यादा स्मूथ चलती है।</string>
+
+    <string name="audio_body">आपके iPhone या iPad की आवाज़ इस TV पर चल रही है।</string>
+
+    <string name="no_network_title">नेटवर्क नहीं</string>
+    <string name="no_network_body">यह Fire TV किसी नेटवर्क से कनेक्ट नहीं है। इसे उसी Wi-Fi से कनेक्ट करें जिससे आपका iPhone या iPad जुड़ा है।</string>
+    <string name="start_failed_title">रिसीवर शुरू नहीं हो सका</string>
+    <string name="port_in_use_body">इस Fire TV पर कोई दूसरा ऐप स्क्रीन मिररिंग का नेटवर्क पोर्ट इस्तेमाल कर रहा है। दूसरे मिररिंग ऐप बंद करें और फिर से कोशिश करें।</string>
+    <string name="start_failed_body">शुरू करते समय कुछ गड़बड़ हो गई। फिर से कोशिश करें। इससे मदद न मिले, तो Fire TV रीस्टार्ट करें।</string>
+    <string name="locked_body">इस रिसीवर को अनलॉक करना होगा।</string>
+    <string name="retry">फिर कोशिश करें</string>
+    <string name="network_settings">नेटवर्क सेटिंग</string>
+
+    <string name="licenses">लाइसेंस</string>
+    <string name="licenses_intro">यह ऐप फ़्री सॉफ़्टवेयर है। आप इसे GNU General Public License, वर्शन 3 की शर्तों के तहत आगे बाँट और बदल सकते हैं। यह बिना किसी वारंटी के दिया जाता है।\n\nसोर्स कोड: %1$s\n\nशामिल सॉफ़्टवेयर:\n• android-airplay-server, jqssun द्वारा (GPL-3.0), इस ऐप का आधार\n• UxPlay (GPL-3.0), RPiPlay और ShairPlay (LGPL-2.1 या बाद का) तथा playfair (GPL) के हिस्सों के साथ\n• libplist (LGPL-2.1 या बाद का)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, केवल ALAC डिकोडर (LGPL-2.1 या बाद का)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava और Kotlin स्टैंडर्ड लाइब्रेरी (Apache-2.0), Checker Framework qualifiers (MIT)\n\niPhone और iPad, Apple Inc. के ट्रेडमार्क हैं। Fire TV, Amazon.com, Inc. या उसकी सहयोगी कंपनियों का ट्रेडमार्क है। यह ऐप Apple या Amazon से जुड़ा नहीं है।\n\nआगे GNU General Public License, वर्शन 3 का पूरा टेक्स्ट (अंग्रेज़ी में) दिया गया है।</string>
+
+    <string name="offer_headline_trial_days">%1$d दिन मुफ़्त आज़माएँ</string>
+    <string name="offer_headline_trial">मुफ़्त आज़माएँ</string>
+    <string name="offer_headline">स्क्रीन मिररिंग अनलॉक करें</string>
+    <string name="offer_renewal">मिररिंग के लिए सब्सक्रिप्शन ज़रूरी है। यह अपने-आप रिन्यू होता है, Amazon खाते में कभी भी रद्द करें।</string>
+    <string name="term_yearly">सालाना</string>
+    <string name="term_monthly">मासिक</string>
+    <string name="price_trial_days_yearly">%1$d दिन मुफ़्त, फिर %2$s/साल</string>
+    <string name="price_trial_days_monthly">%1$d दिन मुफ़्त, फिर %2$s/महीना</string>
+    <string name="price_trial_yearly">मुफ़्त ट्रायल, फिर %1$s/साल</string>
+    <string name="price_trial_monthly">मुफ़्त ट्रायल, फिर %1$s/महीना</string>
+    <string name="price_yearly">%1$s/साल</string>
+    <string name="price_monthly">%1$s/महीना</string>
+    <string name="price_unknown">Amazon पर दिखाई गई कीमत</string>
+    <string name="yearly_compare_percent">%1$s प्रति माह, मासिक से %2$d%% कम</string>
+    <string name="yearly_compare">%1$s प्रति माह</string>
+    <string name="restore">खरीदारी रिस्टोर करें</string>
+    <string name="attempt_refused">किसी iPhone या iPad ने अभी इस TV पर मिरर करने की कोशिश की। मिररिंग के लिए एक्टिव सब्सक्रिप्शन ज़रूरी है।</string>
+    <string name="checking_headline">Amazon से सब्सक्रिप्शन जाँचा जा रहा है …</string>
+    <string name="checking_body">इसमें थोड़ा समय लगता है।</string>
+    <string name="unreachable_headline">Amazon से कनेक्ट नहीं हो पा रहा</string>
+    <string name="unreachable_body">अभी आपका सब्सक्रिप्शन जाँचा नहीं जा सकता। इस Fire TV का इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="overdue_headline">आपके सब्सक्रिप्शन की पुष्टि ज़रूरी है</string>
+    <string name="overdue_body">3 दिन से ज़्यादा समय से Amazon पर इसकी पुष्टि नहीं हो पाई। इस Fire TV को इंटरनेट से कनेक्ट करें, मिररिंग तुरंत फिर चलने लगेगी।</string>
+    <string name="msg_working">एक पल …</string>
+    <string name="msg_purchase_cancelled">खरीदारी रद्द हो गई। आपसे कोई शुल्क नहीं लिया गया।</string>
+    <string name="msg_product_not_found">यह सब्सक्रिप्शन अभी Amazon पर उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें।</string>
+    <string name="msg_already_subscribed">आपके पास यह सब्सक्रिप्शन पहले से है। इसे रिस्टोर किया जा रहा है …</string>
+    <string name="msg_amazon_unreachable">अभी Amazon से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="msg_pending">खरीदारी मंज़ूरी के इंतज़ार में है। मंज़ूरी मिलते ही मिररिंग अनलॉक हो जाएगी।</string>
+    <string name="msg_nothing_to_restore">इस Amazon खाते के लिए कोई एक्टिव सब्सक्रिप्शन नहीं मिला।</string>
+    <string name="restored">सब्सक्रिप्शन रिस्टोर हो गया। अब आप मिरर कर सकते हैं।</string>
+    <string name="subscription_info">सब्सक्रिप्शन: इसे अपने Amazon खाते में मैनेज या रद्द करें, Amazon वेबसाइट पर Your Account &gt; Your Apps &gt; Your Subscriptions में, या Amazon Appstore ऐप में My Apps &gt; Subscriptions में। रद्द करने पर सब्सक्रिप्शन भुगतान की गई अवधि के अंत तक चलता रहेगा।</string>
+
+    <string name="alert_channel">मिररिंग</string>
+    <string name="alert_mirroring">कोई iPhone या iPad मिरर कर रहा है। देखने के लिए खोलें।</string>
+    <string name="alert_refused">कोई iPhone या iPad मिरर करना चाहता है। इसके लिए सब्सक्रिप्शन ज़रूरी है।</string>
+    <string name="video_not_playable">यह वीडियो सीधे नहीं चल सकता। iPhone या iPad पर कंट्रोल सेंटर में स्क्रीन मिररिंग चुनें।</string>
+</resources>

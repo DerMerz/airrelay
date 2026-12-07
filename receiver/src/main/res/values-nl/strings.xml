@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Ontvanger</string>
+    <string name="notification_title">Schermontvanger staat aan</string>
+    <string name="notification_text">Klaar voor iPhone en iPad</string>
+
+    <string name="status_starting">Opstarten</string>
+    <string name="status_ready">Klaar om te spiegelen</string>
+    <string name="status_audio">Geluid speelt af</string>
+    <string name="status_problem">Niet klaar</string>
+    <string name="status_locked">Niet ontgrendeld</string>
+
+    <string name="step_control_center">Open het Bedieningspaneel op je iPhone of iPad.</string>
+    <string name="step_mirroring">Tik op ‘Synchrone weergave’.</string>
+    <string name="step_choose">Kies ‘%1$s’.</string>
+    <string name="ip_address">IP-adres %1$s</string>
+
+    <string name="connecting">Verbinden …</string>
+    <string name="stop_hint">Druk nogmaals op Terug om het spiegelen te stoppen</string>
+    <string name="wifi_weak">Zwakke wifi: het beeld kan haperen. Een wifi-versterker helpt.</string>
+    <string name="wifi_busy_24ghz">Op 2,4-GHz-wifi hapert het beeld. Met 5 GHz loopt het soepeler.</string>
+
+    <string name="audio_body">Het geluid van je iPhone of iPad speelt af op deze tv.</string>
+
+    <string name="no_network_title">Geen netwerk</string>
+    <string name="no_network_body">Deze Fire TV is niet met een netwerk verbonden. Verbind hem met hetzelfde wifinetwerk als je iPhone of iPad.</string>
+    <string name="start_failed_title">Ontvanger start niet</string>
+    <string name="port_in_use_body">Een andere app op deze Fire TV gebruikt de netwerkpoort voor schermspiegeling. Sluit andere spiegelapps en probeer het opnieuw.</string>
+    <string name="start_failed_body">Er ging iets mis bij het starten. Probeer het opnieuw. Helpt dat niet, herstart dan de Fire TV.</string>
+    <string name="locked_body">Deze ontvanger moet worden ontgrendeld.</string>
+    <string name="retry">Opnieuw proberen</string>
+    <string name="network_settings">Netwerkinstellingen</string>
+
+    <string name="licenses">Licenties</string>
+    <string name="licenses_intro">Deze app is vrije software. Je mag hem verspreiden en aanpassen onder de voorwaarden van de GNU General Public License, versie 3. Hij wordt geleverd zonder enige garantie.\n\nBroncode: %1$s\n\nGebruikte software:\n• android-airplay-server van jqssun (GPL-3.0), de basis van deze app\n• UxPlay (GPL-3.0), met delen van RPiPlay en ShairPlay (LGPL-2.1 of later) en playfair (GPL)\n• libplist (LGPL-2.1 of later)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, alleen de ALAC-decoder (LGPL-2.1 of later)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava en de Kotlin-standaardbibliotheek (Apache-2.0), Checker Framework-annotaties (MIT)\n\niPhone en iPad zijn handelsmerken van Apple Inc. Fire TV is een handelsmerk van Amazon.com, Inc. of gelieerde ondernemingen. Deze app is niet verbonden aan Apple of Amazon.\n\nHierna volgt de volledige tekst van de GNU General Public License, versie 3 (Engels).</string>
+
+    <string name="offer_headline_trial_days">%1$d dagen gratis proberen</string>
+    <string name="offer_headline_trial">Gratis proberen</string>
+    <string name="offer_headline">Schermspiegeling ontgrendelen</string>
+    <string name="offer_renewal">Spiegelen vereist een abonnement. Wordt automatisch verlengd, altijd opzegbaar in je Amazon-account.</string>
+    <string name="term_yearly">Jaarlijks</string>
+    <string name="term_monthly">Maandelijks</string>
+    <string name="price_trial_days_yearly">%1$d dagen gratis, daarna %2$s/jaar</string>
+    <string name="price_trial_days_monthly">%1$d dagen gratis, dan %2$s/maand</string>
+    <string name="price_trial_yearly">Gratis proberen, daarna %1$s/jaar</string>
+    <string name="price_trial_monthly">Gratis proberen, daarna %1$s/maand</string>
+    <string name="price_yearly">%1$s/jaar</string>
+    <string name="price_monthly">%1$s/maand</string>
+    <string name="price_unknown">Prijs volgens Amazon</string>
+    <string name="yearly_compare_percent">%1$s per maand, %2$d%% goedkoper</string>
+    <string name="yearly_compare">%1$s per maand</string>
+    <string name="restore">Aankoop herstellen</string>
+    <string name="attempt_refused">Een iPhone of iPad probeerde net naar deze tv te spiegelen. Daarvoor heb je een actief abonnement nodig.</string>
+    <string name="checking_headline">Abonnement controleren bij Amazon …</string>
+    <string name="checking_body">Dit duurt even.</string>
+    <string name="unreachable_headline">Amazon is niet bereikbaar</string>
+    <string name="unreachable_body">Je abonnement is nu niet te controleren. Controleer de internetverbinding van deze Fire TV en probeer het opnieuw.</string>
+    <string name="overdue_headline">Je abonnement moet worden bevestigd</string>
+    <string name="overdue_body">Het kon al meer dan 3 dagen niet bij Amazon worden bevestigd. Verbind deze Fire TV met internet, dan werkt spiegelen meteen weer.</string>
+    <string name="msg_working">Even geduld …</string>
+    <string name="msg_purchase_cancelled">De aankoop is geannuleerd. Er is niets in rekening gebracht.</string>
+    <string name="msg_product_not_found">Dit abonnement is nu niet beschikbaar bij Amazon. Probeer het later opnieuw.</string>
+    <string name="msg_already_subscribed">Je hebt dit abonnement al. Het wordt hersteld …</string>
+    <string name="msg_amazon_unreachable">Amazon is nu niet bereikbaar. Controleer de internetverbinding en probeer het opnieuw.</string>
+    <string name="msg_pending">De aankoop wacht op goedkeuring. Zodra die er is, kun je spiegelen.</string>
+    <string name="msg_nothing_to_restore">Geen actief abonnement op dit Amazon-account.</string>
+    <string name="restored">Abonnement hersteld. Je kunt nu spiegelen.</string>
+    <string name="subscription_info">Abonnement: beheer of zeg het op in je Amazon-account, op de Amazon-website via Mijn account &gt; Je apps &gt; Je abonnementen, of in de Amazon Appstore-app via Mijn apps &gt; Abonnementen. Zeg je op, dan loopt het abonnement door tot het einde van de betaalde periode.</string>
+
+    <string name="alert_channel">Spiegelen</string>
+    <string name="alert_mirroring">Een iPhone of iPad spiegelt. Open om te tonen.</string>
+    <string name="alert_refused">Een iPhone of iPad wil spiegelen. Daarvoor heb je een abonnement nodig.</string>
+    <string name="video_not_playable">Deze video kan niet direct worden afgespeeld. Kies op de iPhone of iPad Synchrone weergave in het Bedieningspaneel.</string>
+</resources>

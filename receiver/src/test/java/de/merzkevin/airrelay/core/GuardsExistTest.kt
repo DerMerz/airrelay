@@ -197,7 +197,7 @@ class GuardsExistTest {
         for (forbidden in listOf("Assume.", "assumeTrue", "assumeFalse", "assumeNotNull")) {
             assertFalse("ScreenFitTest must not skip ($forbidden)", t.contains(forbidden))
         }
-        for (s in listOf("noTextOnAnyScreenIsCutOff", "const val CASES = 2 * 2 * 5 * (", "listOf(0.85f, 1.0f, 1.15f, 1.3f, 2.0f)",
+        for (s in listOf("noTextOnAnyScreenIsCutOff", "const val CASES = 2 * 12 * 5 * (", "listOf(0.85f, 1.0f, 1.15f, 1.3f, 2.0f)",
                 "GraphicsMode.Mode.NATIVE", "w960dp-h540dp-xhdpi", "w960dp-h540dp-tvdpi", "getEllipsisCount", "clipToPadding",
                 "OfferMessage.values()", "ServerStatus.values()", "assertEquals(\"the matrix has shrunk or grown")) {
             assertTrue("ScreenFitTest lost \"$s\"", t.contains(s))

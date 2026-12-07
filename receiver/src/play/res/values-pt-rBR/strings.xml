@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_network_body">Esta TV não está conectada a nenhuma rede. Conecte-a ao mesmo Wi-Fi do seu iPhone ou iPad.</string>
+    <string name="port_in_use_body">Outro app nesta TV está usando a porta de rede do espelhamento de tela. Feche outros apps de espelhamento e tente de novo.</string>
+    <string name="start_failed_body">Algo deu errado ao iniciar. Tente de novo. Se não resolver, reinicie a TV.</string>
+    <string name="licenses_intro">Este app é software livre. Você pode redistribuí-lo e modificá-lo nos termos da GNU General Public License, versão 3. Ele é fornecido sem qualquer garantia.\n\nCódigo-fonte: %1$s\n\nSoftware incluído:\n• android-airplay-server de jqssun (GPL-3.0), a base deste app\n• UxPlay (GPL-3.0), com partes de RPiPlay e ShairPlay (LGPL-2.1 ou posterior) e playfair (GPL)\n• libplist (LGPL-2.1 ou posterior)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, apenas o decodificador ALAC (LGPL-2.1 ou posterior)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava e a biblioteca padrão do Kotlin (Apache-2.0), anotações do Checker Framework (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone e iPad são marcas registradas da Apple Inc. Google Play é uma marca registrada da Google LLC. Este app não tem vínculo com a Apple nem com o Google.\n\nA seguir, o texto completo da GNU General Public License, versão 3 (em inglês).</string>
+    <string name="offer_renewal">Espelhar requer assinatura. Renovação automática; cancele quando quiser no Google Play.</string>
+    <string name="price_unknown">Preço informado pelo Google Play</string>
+    <string name="checking_headline">Verificando sua assinatura com o Google Play…</string>
+    <string name="unreachable_headline">Não foi possível acessar o Google Play</string>
+    <string name="unreachable_body">Não é possível verificar sua assinatura agora. Verifique a conexão com a internet desta TV e tente de novo.</string>
+    <string name="overdue_body">Não foi possível confirmá-la com o Google Play há mais de 3 dias. Conecte esta TV à internet e o espelhamento volta a funcionar na hora.</string>
+    <string name="msg_product_not_found">Esta assinatura está indisponível no Google Play no momento. Tente mais tarde.</string>
+    <string name="msg_amazon_unreachable">Não foi possível acessar o Google Play agora. Verifique a conexão com a internet e tente de novo.</string>
+    <string name="msg_nothing_to_restore">Nenhuma assinatura ativa nesta Conta do Google.</string>
+    <string name="subscription_info">Assinatura: gerencie ou cancele no app Google Play em Perfil &gt; Pagamentos e assinaturas &gt; Assinaturas, ou em play.google.com. Se cancelar, a assinatura continua até o fim do período pago.</string>
+</resources>

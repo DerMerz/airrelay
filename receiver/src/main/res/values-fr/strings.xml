@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Récepteur</string>
+    <string name="notification_title">Récepteur d’écran activé</string>
+    <string name="notification_text">Prêt pour iPhone et iPad</string>
+
+    <string name="status_starting">Démarrage</string>
+    <string name="status_ready">Prêt à recopier</string>
+    <string name="status_audio">Lecture du son</string>
+    <string name="status_problem">Pas prêt</string>
+    <string name="status_locked">Non débloqué</string>
+
+    <string name="step_control_center">Sur votre iPhone ou iPad, ouvrez le Centre de contrôle.</string>
+    <string name="step_mirroring">Touchez «&#160;Recopie de l’écran&#160;».</string>
+    <string name="step_choose">Choisissez «&#160;%1$s&#160;».</string>
+    <string name="ip_address">Adresse IP %1$s</string>
+
+    <string name="connecting">Connexion…</string>
+    <string name="stop_hint">Appuyez à nouveau sur Retour pour arrêter la recopie</string>
+    <string name="wifi_weak">Wi-Fi faible&#160;: l’image peut saccader. Un répéteur Wi-Fi aide.</string>
+    <string name="wifi_busy_24ghz">L’image saccade en Wi-Fi 2,4&#160;GHz. En 5&#160;GHz, c’est plus fluide.</string>
+
+    <string name="audio_body">Le son de votre iPhone ou iPad est diffusé sur ce téléviseur.</string>
+
+    <string name="no_network_title">Aucun réseau</string>
+    <string name="no_network_body">Ce Fire TV n’est connecté à aucun réseau. Connectez-le au même Wi-Fi que votre iPhone ou iPad.</string>
+    <string name="start_failed_title">Démarrage impossible</string>
+    <string name="port_in_use_body">Une autre app de ce Fire TV utilise le port réseau de la recopie d’écran. Fermez les autres apps de recopie et réessayez.</string>
+    <string name="start_failed_body">Une erreur s’est produite au démarrage. Réessayez. Si cela ne suffit pas, redémarrez le Fire TV.</string>
+    <string name="locked_body">Ce récepteur doit être débloqué.</string>
+    <string name="retry">Réessayer</string>
+    <string name="network_settings">Paramètres réseau</string>
+
+    <string name="licenses">Licences</string>
+    <string name="licenses_intro">Cette app est un logiciel libre. Vous pouvez la redistribuer et la modifier selon les termes de la GNU General Public License, version 3. Elle est fournie sans aucune garantie.\n\nCode source&#160;: %1$s\n\nLogiciels inclus&#160;:\n• android-airplay-server de jqssun (GPL-3.0), base de cette app\n• UxPlay (GPL-3.0), avec des parties de RPiPlay et ShairPlay (LGPL-2.1 ou ultérieure) et playfair (GPL)\n• libplist (LGPL-2.1 ou ultérieure)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, uniquement le décodeur ALAC (LGPL-2.1 ou ultérieure)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava et la bibliothèque standard Kotlin (Apache-2.0), annotations Checker Framework (MIT)\n\niPhone et iPad sont des marques d’Apple Inc. Fire TV est une marque d’Amazon.com, Inc. ou de ses filiales. Cette app n’est pas affiliée à Apple ni à Amazon.\n\nLe texte intégral de la GNU General Public License, version 3 (en anglais), suit.</string>
+
+    <string name="offer_headline_trial_days">Essai gratuit de %1$d jours</string>
+    <string name="offer_headline_trial">Essai gratuit</string>
+    <string name="offer_headline">Débloquer la recopie d’écran</string>
+    <string name="offer_renewal">La recopie requiert un abonnement. Renouvellement automatique, résiliable à tout moment sur Amazon.</string>
+    <string name="term_yearly">Annuel</string>
+    <string name="term_monthly">Mensuel</string>
+    <string name="price_trial_days_yearly">%1$d jours gratuits, puis %2$s/an</string>
+    <string name="price_trial_days_monthly">%1$d jours gratuits, puis %2$s/mois</string>
+    <string name="price_trial_yearly">Essai gratuit, puis %1$s/an</string>
+    <string name="price_trial_monthly">Essai gratuit, puis %1$s/mois</string>
+    <string name="price_yearly">%1$s/an</string>
+    <string name="price_monthly">%1$s/mois</string>
+    <string name="price_unknown">Prix indiqué par Amazon</string>
+    <string name="yearly_compare_percent">%1$s par mois, %2$d&#160;%% de moins qu’en mensuel</string>
+    <string name="yearly_compare">%1$s par mois</string>
+    <string name="restore">Restaurer l’achat</string>
+    <string name="attempt_refused">Un iPhone ou iPad vient d’essayer de recopier son écran sur ce téléviseur. La recopie nécessite un abonnement actif.</string>
+    <string name="checking_headline">Vérification de l’abonnement sur Amazon…</string>
+    <string name="checking_body">Cela prend un instant.</string>
+    <string name="unreachable_headline">Amazon est injoignable</string>
+    <string name="unreachable_body">Impossible de vérifier votre abonnement pour l’instant. Vérifiez la connexion Internet de ce Fire TV et réessayez.</string>
+    <string name="overdue_headline">Votre abonnement doit être confirmé</string>
+    <string name="overdue_body">Il n’a pas pu être confirmé auprès d’Amazon depuis plus de 3&#160;jours. Connectez ce Fire TV à Internet et la recopie refonctionnera aussitôt.</string>
+    <string name="msg_working">Un instant…</string>
+    <string name="msg_purchase_cancelled">L’achat a été annulé. Rien ne vous a été facturé.</string>
+    <string name="msg_product_not_found">Abonnement indisponible sur Amazon pour le moment. Réessayez plus tard.</string>
+    <string name="msg_already_subscribed">Vous avez déjà cet abonnement. Restauration en cours…</string>
+    <string name="msg_amazon_unreachable">Amazon est injoignable pour le moment. Vérifiez la connexion Internet et réessayez.</string>
+    <string name="msg_pending">L’achat est en attente d’approbation. La recopie sera débloquée dès son approbation.</string>
+    <string name="msg_nothing_to_restore">Aucun abonnement actif trouvé pour ce compte Amazon.</string>
+    <string name="restored">Abonnement restauré. Vous pouvez recopier votre écran.</string>
+    <string name="subscription_info">Abonnement&#160;: gérez-le ou résiliez-le dans votre compte Amazon, sur le site Amazon sous Votre compte &gt; Vos applications &gt; Vos abonnements, ou dans l’app Amazon Appstore sous Mes applications &gt; Abonnements. En cas de résiliation, l’abonnement court jusqu’à la fin de la période payée.</string>
+
+    <string name="alert_channel">Recopie</string>
+    <string name="alert_mirroring">Un iPhone ou iPad recopie son écran. Ouvrez pour l’afficher.</string>
+    <string name="alert_refused">Un iPhone ou iPad veut recopier son écran. Un abonnement est nécessaire.</string>
+    <string name="video_not_playable">Cette vidéo ne peut pas être lue directement. Sur l’iPhone ou l’iPad, choisissez Recopie de l’écran dans le Centre de contrôle.</string>
+</resources>

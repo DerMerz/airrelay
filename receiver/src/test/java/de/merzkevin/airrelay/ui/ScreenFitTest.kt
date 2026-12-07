@@ -46,7 +46,7 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
  *
  * The real activity with the real layout and the real strings is laid out by the real text
  * engine (Robolectric, native graphics) at the two Fire TV outputs (1920x1080 = 320 dpi and
- * 1280x720 = 213 dpi, both 960x540 dp), in German and English, at the font scales 1.0, 1.15, 1.3 and 2.0, in
+ * 1280x720 = 213 dpi, both 960x540 dp), in every shipped language, at the font scales 1.0, 1.15, 1.3 and 2.0, in
  * EVERY subscription state, with every offer message, after a refused iPhone, on every
  * status screen, with short and very long device names, with the licences open.
  *
@@ -78,7 +78,7 @@ class ScreenFitTest {
         Output("1080p", "w960dp-h540dp-xhdpi", 1920, 1080),
         Output("720p", "w960dp-h540dp-tvdpi", 1280, 720),
     )
-    private val languages = listOf("de", "en")
+    private val languages = listOf("de", "en", "fr", "es", "it", "pt-rBR", "pt", "ja", "hi", "nl", "pl", "sv")
     // 1.0 is the highest scale the app follows (FontScale.MAX); 1.15, 1.3 and 2.0 prove the cap holds
     private val fontScales = listOf(0.85f, 1.0f, 1.15f, 1.3f, 2.0f)
 
@@ -375,9 +375,9 @@ class ScreenFitTest {
     }
 
     companion object {
-        /** 2 outputs x 2 languages x 5 font scales x (1 start + 8 states x 4 names + 7 messages
+        /** 2 outputs x 12 languages x 5 font scales x (1 start + 8 states x 4 names + 7 messages
          *  + 6 refused + 5 statuses x 4 names + 4 audio + 1 connecting + 1 mirroring + 1 licences
          *  + Wi-Fi: 2 texts x 4 names waiting + 3 portrait pictures x 2 texts + 1 landscape + 1 after). */
-        const val CASES = 2 * 2 * 5 * (1 + 8 * 4 + 7 + 6 + 5 * 4 + 4 + 1 + 1 + 1 + 2 * 4 + 3 * 2 + 1 + 1)
+        const val CASES = 2 * 12 * 5 * (1 + 8 * 4 + 7 + 6 + 5 * 4 + 4 + 1 + 1 + 1 + 2 * 4 + 3 * 2 + 1 + 1)
     }
 }

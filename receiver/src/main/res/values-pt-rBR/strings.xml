@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Receptor</string>
+    <string name="notification_title">Receptor de tela ativo</string>
+    <string name="notification_text">Pronto para iPhone e iPad</string>
+
+    <string name="status_starting">Iniciando</string>
+    <string name="status_ready">Pronto para espelhar</string>
+    <string name="status_audio">Tocando áudio</string>
+    <string name="status_problem">Não está pronto</string>
+    <string name="status_locked">Não desbloqueado</string>
+
+    <string name="step_control_center">No iPhone ou iPad, abra a Central de Controle.</string>
+    <string name="step_mirroring">Toque em “Espelhar Tela”.</string>
+    <string name="step_choose">Escolha “%1$s”.</string>
+    <string name="ip_address">Endereço IP %1$s</string>
+
+    <string name="connecting">Conectando…</string>
+    <string name="stop_hint">Pressione Voltar de novo para parar o espelhamento</string>
+    <string name="wifi_weak">Wi-Fi fraco: a imagem pode travar. Um repetidor de Wi-Fi ajuda.</string>
+    <string name="wifi_busy_24ghz">A imagem trava no Wi-Fi de 2,4 GHz. Em 5 GHz fica mais fluida.</string>
+
+    <string name="audio_body">O som do seu iPhone ou iPad está tocando nesta TV.</string>
+
+    <string name="no_network_title">Sem rede</string>
+    <string name="no_network_body">Este Fire TV não está conectado a nenhuma rede. Conecte-o ao mesmo Wi-Fi do seu iPhone ou iPad.</string>
+    <string name="start_failed_title">O receptor não inicia</string>
+    <string name="port_in_use_body">Outro app neste Fire TV está usando a porta de rede do espelhamento de tela. Feche outros apps de espelhamento e tente de novo.</string>
+    <string name="start_failed_body">Algo deu errado ao iniciar. Tente de novo. Se não resolver, reinicie o Fire TV.</string>
+    <string name="locked_body">Este receptor precisa ser desbloqueado.</string>
+    <string name="retry">Tentar de novo</string>
+    <string name="network_settings">Configurações de rede</string>
+
+    <string name="licenses">Licenças</string>
+    <string name="licenses_intro">Este app é software livre. Você pode redistribuí-lo e modificá-lo nos termos da GNU General Public License, versão 3. Ele é fornecido sem qualquer garantia.\n\nCódigo-fonte: %1$s\n\nSoftware incluído:\n• android-airplay-server de jqssun (GPL-3.0), a base deste app\n• UxPlay (GPL-3.0), com partes de RPiPlay e ShairPlay (LGPL-2.1 ou posterior) e playfair (GPL)\n• libplist (LGPL-2.1 ou posterior)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, apenas o decodificador ALAC (LGPL-2.1 ou posterior)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava e a biblioteca padrão do Kotlin (Apache-2.0), anotações do Checker Framework (MIT)\n\niPhone e iPad são marcas registradas da Apple Inc. Fire TV é uma marca registrada da Amazon.com, Inc. ou de suas afiliadas. Este app não tem vínculo com a Apple nem com a Amazon.\n\nA seguir, o texto completo da GNU General Public License, versão 3 (em inglês).</string>
+
+    <string name="offer_headline_trial_days">Teste grátis por %1$d dias</string>
+    <string name="offer_headline_trial">Teste grátis</string>
+    <string name="offer_headline">Desbloqueie o espelhamento de tela</string>
+    <string name="offer_renewal">Espelhar requer assinatura. Renovação automática; cancele quando quiser na sua conta Amazon.</string>
+    <string name="term_yearly">Anual</string>
+    <string name="term_monthly">Mensal</string>
+    <string name="price_trial_days_yearly">%1$d dias grátis, depois %2$s/ano</string>
+    <string name="price_trial_days_monthly">%1$d dias grátis, depois %2$s/mês</string>
+    <string name="price_trial_yearly">Teste grátis, depois %1$s/ano</string>
+    <string name="price_trial_monthly">Teste grátis, depois %1$s/mês</string>
+    <string name="price_yearly">%1$s/ano</string>
+    <string name="price_monthly">%1$s/mês</string>
+    <string name="price_unknown">Preço informado pela Amazon</string>
+    <string name="yearly_compare_percent">%1$s por mês, %2$d%% a menos que o mensal</string>
+    <string name="yearly_compare">%1$s por mês</string>
+    <string name="restore">Restaurar compra</string>
+    <string name="attempt_refused">Um iPhone ou iPad acabou de tentar espelhar nesta TV. Para espelhar, é preciso uma assinatura ativa.</string>
+    <string name="checking_headline">Verificando sua assinatura com a Amazon…</string>
+    <string name="checking_body">Isso leva um instante.</string>
+    <string name="unreachable_headline">Não foi possível acessar a Amazon</string>
+    <string name="unreachable_body">Não é possível verificar sua assinatura agora. Verifique a conexão com a internet deste Fire TV e tente de novo.</string>
+    <string name="overdue_headline">Sua assinatura precisa ser confirmada</string>
+    <string name="overdue_body">Não foi possível confirmá-la com a Amazon há mais de 3 dias. Conecte este Fire TV à internet e o espelhamento volta a funcionar na hora.</string>
+    <string name="msg_working">Um momento…</string>
+    <string name="msg_purchase_cancelled">A compra foi cancelada. Nada foi cobrado.</string>
+    <string name="msg_product_not_found">Esta assinatura está indisponível na Amazon no momento. Tente mais tarde.</string>
+    <string name="msg_already_subscribed">Você já tem esta assinatura. Restaurando…</string>
+    <string name="msg_amazon_unreachable">Não foi possível acessar a Amazon agora. Verifique a conexão com a internet e tente de novo.</string>
+    <string name="msg_pending">A compra aguarda aprovação. Depois de aprovada, você pode espelhar.</string>
+    <string name="msg_nothing_to_restore">Nenhuma assinatura ativa nesta conta Amazon.</string>
+    <string name="restored">Assinatura restaurada. Você já pode espelhar.</string>
+    <string name="subscription_info">Assinatura: gerencie ou cancele na sua conta Amazon, no site da Amazon em Sua conta &gt; Seus apps &gt; Suas assinaturas, ou no app Amazon Appstore em Meus apps &gt; Assinaturas. Se cancelar, a assinatura continua até o fim do período pago.</string>
+
+    <string name="alert_channel">Espelhamento</string>
+    <string name="alert_mirroring">Um iPhone ou iPad está espelhando. Abra para ver.</string>
+    <string name="alert_refused">Um iPhone ou iPad quer espelhar. Isso requer uma assinatura.</string>
+    <string name="video_not_playable">Este vídeo não pode ser reproduzido diretamente. No iPhone ou iPad, escolha Espelhar Tela na Central de Controle.</string>
+</resources>

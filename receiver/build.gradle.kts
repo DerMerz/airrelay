@@ -142,6 +142,8 @@ android {
         abortOnError = true
         warningsAsErrors = false
         checkReleaseBuilds = true
+        // every shipped language is complete (T-AIRRELAY-SPRACHEN, TranslationCompletenessTest)
+        error += listOf("MissingTranslation", "MissingQuantity")
     }
 
     testOptions {

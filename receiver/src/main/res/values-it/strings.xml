@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel">Ricevitore</string>
+    <string name="notification_title">Ricevitore schermo attivo</string>
+    <string name="notification_text">Pronto per iPhone e iPad</string>
+
+    <string name="status_starting">Avvio</string>
+    <string name="status_ready">Pronto a duplicare</string>
+    <string name="status_audio">Riproduzione audio</string>
+    <string name="status_problem">Non pronto</string>
+    <string name="status_locked">Non sbloccato</string>
+
+    <string name="step_control_center">Sul tuo iPhone o iPad, apri il Centro di Controllo.</string>
+    <string name="step_mirroring">Tocca “Duplica schermo”.</string>
+    <string name="step_choose">Scegli “%1$s”.</string>
+    <string name="ip_address">Indirizzo IP %1$s</string>
+
+    <string name="connecting">Connessione…</string>
+    <string name="stop_hint">Premi di nuovo Indietro per interrompere la duplicazione</string>
+    <string name="wifi_weak">Wi-Fi debole: l’immagine può scattare. Un ripetitore Wi-Fi aiuta.</string>
+    <string name="wifi_busy_24ghz">Con il Wi-Fi a 2,4 GHz l’immagine scatta. A 5 GHz è più fluida.</string>
+
+    <string name="audio_body">L’audio del tuo iPhone o iPad viene riprodotto su questa TV.</string>
+
+    <string name="no_network_title">Nessuna rete</string>
+    <string name="no_network_body">Questo Fire TV non è connesso a nessuna rete. Connettilo alla stessa rete Wi-Fi del tuo iPhone o iPad.</string>
+    <string name="start_failed_title">Il ricevitore non parte</string>
+    <string name="port_in_use_body">Un’altra app su questo Fire TV sta usando la porta di rete per la duplicazione dello schermo. Chiudi le altre app di duplicazione e riprova.</string>
+    <string name="start_failed_body">Si è verificato un errore all’avvio. Riprova. Se non basta, riavvia il Fire TV.</string>
+    <string name="locked_body">Questo ricevitore deve essere sbloccato.</string>
+    <string name="retry">Riprova</string>
+    <string name="network_settings">Impostazioni di rete</string>
+
+    <string name="licenses">Licenze</string>
+    <string name="licenses_intro">Questa app è software libero. Puoi ridistribuirla e modificarla secondo i termini della GNU General Public License, versione 3. È fornita senza alcuna garanzia.\n\nCodice sorgente: %1$s\n\nSoftware incluso:\n• android-airplay-server di jqssun (GPL-3.0), base di questa app\n• UxPlay (GPL-3.0), con parti di RPiPlay e ShairPlay (LGPL-2.1 o successiva) e playfair (GPL)\n• libplist (LGPL-2.1 o successiva)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, solo il decoder ALAC (LGPL-2.1 o successiva)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava e la libreria standard di Kotlin (Apache-2.0), annotazioni di Checker Framework (MIT)\n\niPhone e iPad sono marchi di Apple Inc. Fire TV è un marchio di Amazon.com, Inc. o delle sue affiliate. Questa app non è affiliata ad Apple né ad Amazon.\n\nSegue il testo completo della GNU General Public License, versione 3 (in inglese).</string>
+
+    <string name="offer_headline_trial_days">Prova gratis per %1$d giorni</string>
+    <string name="offer_headline_trial">Provalo gratis</string>
+    <string name="offer_headline">Sblocca la duplicazione dello schermo</string>
+    <string name="offer_renewal">Per duplicare serve un abbonamento. Rinnovo automatico, disdici quando vuoi dal tuo account Amazon.</string>
+    <string name="term_yearly">Annuale</string>
+    <string name="term_monthly">Mensile</string>
+    <string name="price_trial_days_yearly">%1$d giorni gratis, poi %2$s/anno</string>
+    <string name="price_trial_days_monthly">%1$d giorni gratis, poi %2$s/mese</string>
+    <string name="price_trial_yearly">Prova gratuita, poi %1$s/anno</string>
+    <string name="price_trial_monthly">Prova gratuita, poi %1$s/mese</string>
+    <string name="price_yearly">%1$s/anno</string>
+    <string name="price_monthly">%1$s/mese</string>
+    <string name="price_unknown">Prezzo indicato da Amazon</string>
+    <string name="yearly_compare_percent">%1$s al mese, %2$d%% in meno del mensile</string>
+    <string name="yearly_compare">%1$s al mese</string>
+    <string name="restore">Ripristina acquisto</string>
+    <string name="attempt_refused">Un iPhone o iPad ha appena provato a duplicare lo schermo su questa TV. Per duplicare serve un abbonamento attivo.</string>
+    <string name="checking_headline">Verifica dell’abbonamento con Amazon…</string>
+    <string name="checking_body">Ci vuole un attimo.</string>
+    <string name="unreachable_headline">Amazon non è raggiungibile</string>
+    <string name="unreachable_body">Al momento non è possibile verificare l’abbonamento. Controlla la connessione Internet di questo Fire TV e riprova.</string>
+    <string name="overdue_headline">Il tuo abbonamento deve essere confermato</string>
+    <string name="overdue_body">Non è stato possibile confermarlo con Amazon per più di 3 giorni. Connetti questo Fire TV a Internet e la duplicazione tornerà subito a funzionare.</string>
+    <string name="msg_working">Un attimo…</string>
+    <string name="msg_purchase_cancelled">L’acquisto è stato annullato. Non ti è stato addebitato nulla.</string>
+    <string name="msg_product_not_found">Questo abbonamento al momento non è disponibile su Amazon. Riprova più tardi.</string>
+    <string name="msg_already_subscribed">Hai già questo abbonamento. Ripristino in corso…</string>
+    <string name="msg_amazon_unreachable">Al momento Amazon non è raggiungibile. Controlla la connessione Internet e riprova.</string>
+    <string name="msg_pending">L’acquisto è in attesa di approvazione. Potrai duplicare appena sarà approvato.</string>
+    <string name="msg_nothing_to_restore">Nessun abbonamento attivo per questo account Amazon.</string>
+    <string name="restored">Abbonamento ripristinato. Ora puoi duplicare lo schermo.</string>
+    <string name="subscription_info">Abbonamento: gestiscilo o disdicilo nel tuo account Amazon, sul sito Amazon in Il mio account &gt; Le mie app &gt; I miei abbonamenti, oppure nell’app Amazon Appstore in Le mie app &gt; Abbonamenti. Se disdici, l’abbonamento resta attivo fino alla fine del periodo pagato.</string>
+
+    <string name="alert_channel">Duplicazione</string>
+    <string name="alert_mirroring">Un iPhone o iPad sta duplicando lo schermo. Apri per vederlo.</string>
+    <string name="alert_refused">Un iPhone o iPad vuole duplicare lo schermo. Serve un abbonamento.</string>
+    <string name="video_not_playable">Questo video non può essere riprodotto direttamente. Sull’iPhone o iPad, scegli Duplica schermo nel Centro di Controllo.</string>
+</resources>

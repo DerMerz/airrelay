@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_network_body">यह TV किसी नेटवर्क से कनेक्ट नहीं है। इसे उसी Wi-Fi से कनेक्ट करें जिससे आपका iPhone या iPad जुड़ा है।</string>
+    <string name="port_in_use_body">इस TV पर कोई दूसरा ऐप स्क्रीन मिररिंग का नेटवर्क पोर्ट इस्तेमाल कर रहा है। दूसरे मिररिंग ऐप बंद करें और फिर से कोशिश करें।</string>
+    <string name="start_failed_body">शुरू करते समय कुछ गड़बड़ हो गई। फिर से कोशिश करें। इससे मदद न मिले, तो TV रीस्टार्ट करें।</string>
+    <string name="licenses_intro">यह ऐप फ़्री सॉफ़्टवेयर है। आप इसे GNU General Public License, वर्शन 3 की शर्तों के तहत आगे बाँट और बदल सकते हैं। यह बिना किसी वारंटी के दिया जाता है।\n\nसोर्स कोड: %1$s\n\nशामिल सॉफ़्टवेयर:\n• android-airplay-server, jqssun द्वारा (GPL-3.0), इस ऐप का आधार\n• UxPlay (GPL-3.0), RPiPlay और ShairPlay (LGPL-2.1 या बाद का) तथा playfair (GPL) के हिस्सों के साथ\n• libplist (LGPL-2.1 या बाद का)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, केवल ALAC डिकोडर (LGPL-2.1 या बाद का)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava और Kotlin स्टैंडर्ड लाइब्रेरी (Apache-2.0), Checker Framework qualifiers (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone और iPad, Apple Inc. के ट्रेडमार्क हैं। Google Play, Google LLC का ट्रेडमार्क है। यह ऐप Apple या Google से जुड़ा नहीं है।\n\nआगे GNU General Public License, वर्शन 3 का पूरा टेक्स्ट (अंग्रेज़ी में) दिया गया है।</string>
+    <string name="offer_renewal">मिररिंग के लिए सब्सक्रिप्शन ज़रूरी है। यह अपने-आप रिन्यू होता है, Google Play में कभी भी रद्द करें।</string>
+    <string name="price_unknown">Google Play पर दिखाई गई कीमत</string>
+    <string name="checking_headline">Google Play से सब्सक्रिप्शन जाँचा जा रहा है …</string>
+    <string name="unreachable_headline">Google Play से कनेक्ट नहीं हो पा रहा</string>
+    <string name="unreachable_body">अभी आपका सब्सक्रिप्शन जाँचा नहीं जा सकता। इस TV का इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="overdue_body">3 दिन से ज़्यादा समय से Google Play पर इसकी पुष्टि नहीं हो पाई। इस TV को इंटरनेट से कनेक्ट करें, मिररिंग तुरंत फिर चलने लगेगी।</string>
+    <string name="msg_product_not_found">यह सब्सक्रिप्शन अभी Google Play पर उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें।</string>
+    <string name="msg_amazon_unreachable">अभी Google Play से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="msg_nothing_to_restore">इस Google खाते के लिए कोई एक्टिव सब्सक्रिप्शन नहीं मिला।</string>
+    <string name="subscription_info">सब्सक्रिप्शन: इसे Google Play ऐप में प्रोफ़ाइल &gt; पेमेंट और सदस्यताएं &gt; सदस्यताएं में या play.google.com पर मैनेज या रद्द करें। रद्द करने पर सब्सक्रिप्शन भुगतान की गई अवधि के अंत तक चलता रहेगा।</string>
+</resources>
