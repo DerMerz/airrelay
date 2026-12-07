@@ -43,6 +43,7 @@ import de.merzkevin.airrelay.core.HlsPolicy
 import de.merzkevin.airrelay.core.LicenseGate
 import de.merzkevin.airrelay.core.NetworkCatchUps
 import de.merzkevin.airrelay.core.NetworkKey
+import de.merzkevin.airrelay.core.RatingStore
 import de.merzkevin.airrelay.core.ReceiverConfig
 import de.merzkevin.airrelay.core.ReceiverState
 import de.merzkevin.airrelay.core.ServerStatus
@@ -62,6 +63,8 @@ import de.merzkevin.airrelay.core.pickIpv4
 import de.merzkevin.airrelay.core.rssiClass
 import de.merzkevin.airrelay.core.startOutcome
 import de.merzkevin.airrelay.core.wifiAdvice
+import de.merzkevin.airrelay.core.withSuccess
+import de.merzkevin.airrelay.core.localEpochDay
 import de.merzkevin.airrelay.video.HlsVideo
 import de.merzkevin.airrelay.video.HlsVideoFactory
 import de.merzkevin.airrelay.video.VideoRenderer
@@ -476,6 +479,21 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
         }
     }
 
+    /** A picture or sound arrived: today counts as a day with a successful transfer
+     *  (T-AIRRELAY-BEWERTUNG). Any thread; stored on the main thread. */
+    private fun recordSuccessfulTransfer() {
+        main.post {
+            val now = System.currentTimeMillis()
+            val today = localEpochDay(now, java.util.TimeZone.getDefault().getOffset(now))
+            val store = RatingStore(UsageStore(this))
+            val before = store.load()
+            val after = before.withSuccess(today)
+            if (after != before) {
+                store.save(after)
+            }
+        }
+    }
+
     /** Main thread: the free transfer is over (sender gone, time up, or subscribed meanwhile). */
     private fun endFreeTransfer(lock: TrialDecision?) {
         main.removeCallbacks(trialTick)
@@ -553,7 +571,10 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
             NativeBridge.nativeSetGain(h, airplayVolumeToGainQ15(senderDb))
         }
         Log.i(TAG, "audio ct=$ct spf=$spf screen=$usingScreen")
-        if (!usingScreen) update { it.copy(audioSession = true) }
+        if (!usingScreen) {
+            update { it.copy(audioSession = true) }
+            recordSuccessfulTransfer()
+        }
     }
 
     override fun onAudioTeardown() {
@@ -574,7 +595,10 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
 
     override fun onVideoSize(size: Size) = update { it.copy(videoSize = size) }
 
-    override fun onFirstFrameRendered() = update { it.copy(firstFrameShown = true) }
+    override fun onFirstFrameRendered() {
+        update { it.copy(firstFrameShown = true) }
+        recordSuccessfulTransfer()
+    }
 
     override fun onCatchUp(phases: Long) {
         // counted on the network the stick is on at this moment

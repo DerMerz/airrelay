@@ -42,6 +42,9 @@ import java.io.File
  *
  * App language without touching the system setting (Fire TV guards it with the parental
  * PIN): --es debug_locale en   (or de; "system" goes back). Lives until the process ends.
+ *
+ * Rating dialog (T-AIRRELAY-BEWERTUNG) regardless of its rules; answers are stored as usual:
+ *   adb shell am start -n <appId>/de.merzkevin.airrelay.MainActivity --ez debug_rating true
  */
 object DebugHooks {
     private const val TAG = "AirRelayFeed"
@@ -58,6 +61,10 @@ object DebugHooks {
 
     /** Activity only: switches the app language and recreates the activity. */
     fun onActivityIntent(activity: android.app.Activity, intent: Intent?) {
+        if (intent?.getBooleanExtra("debug_rating", false) == true) {
+            intent.removeExtra("debug_rating")
+            (activity as? MainActivity)?.showRatingDialog()
+        }
         val v = intent?.getStringExtra("debug_locale") ?: return
         intent.removeExtra("debug_locale")
         locale = if (v == "system") null else java.util.Locale.forLanguageTag(v)

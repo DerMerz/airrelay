@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_title">%1$sはいかが？</string>
+    <string name="rating_body">ストアで評価していただけると助かります。感謝します！</string>
+    <string name="rating_yes">評価する</string>
+    <string name="rating_later">後で</string>
+    <string name="rating_no">結構です</string>
+</resources>

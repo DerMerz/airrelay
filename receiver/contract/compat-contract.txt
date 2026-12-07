@@ -31,3 +31,8 @@ receiver-name-fallback: Fire TV
 receiver-name-max-bytes: 50
 stored-file: shared_prefs/airrelay_usage.xml
 stored-key: airrelay_usage trial_transfers_used int
+stored-key: airrelay_usage rating_success_days int
+stored-key: airrelay_usage rating_last_success_day long
+stored-key: airrelay_usage rating_later_count int
+stored-key: airrelay_usage rating_later_day long
+stored-key: airrelay_usage rating_done boolean

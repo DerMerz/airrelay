@@ -6,12 +6,15 @@
 package de.merzkevin.airrelay
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.res.Configuration
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -35,6 +38,10 @@ import de.merzkevin.airrelay.core.FontScale
 import de.merzkevin.airrelay.core.HintPlace
 import de.merzkevin.airrelay.core.LicenseGate
 import de.merzkevin.airrelay.core.OfferMessage
+import de.merzkevin.airrelay.core.RatingAnswer
+import de.merzkevin.airrelay.core.RatingDecision
+import de.merzkevin.airrelay.core.RatingLinks
+import de.merzkevin.airrelay.core.RatingStore
 import de.merzkevin.airrelay.core.ReceiverConfig
 import de.merzkevin.airrelay.core.ReceiverState
 import de.merzkevin.airrelay.core.Rect
@@ -50,13 +57,16 @@ import de.merzkevin.airrelay.core.backActionFor
 import de.merzkevin.airrelay.core.fitCentered
 import de.merzkevin.airrelay.core.freeTransfersLeft
 import de.merzkevin.airrelay.core.hintSlot
+import de.merzkevin.airrelay.core.decision
 import de.merzkevin.airrelay.core.isError
+import de.merzkevin.airrelay.core.localEpochDay
 import de.merzkevin.airrelay.core.monthlyEquivalent
 import de.merzkevin.airrelay.core.offerHeadlineTrialDays
 import de.merzkevin.airrelay.core.showsOffer
 import de.merzkevin.airrelay.core.showsVideo
 import de.merzkevin.airrelay.core.termText
 import de.merzkevin.airrelay.core.wifiHintPlace
+import de.merzkevin.airrelay.core.withAnswer
 import de.merzkevin.airrelay.core.yearlySavingPercent
 import de.merzkevin.airrelay.video.VideoRenderer
 
@@ -277,12 +287,16 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         val s = state.screen(LicenseGate.current())
         val video = s.showsVideo()
         if (s != screen) {
+            val transferEnded = s == Screen.WAITING && (screen == Screen.MIRRORING || screen == Screen.AUDIO)
             screen = s
             if (video && licensesPanel.visibility == View.VISIBLE) closeLicenses()
             if (!video) hideStopHint.run()
             if (!video && resumed && amazonPending) {
                 amazonPending = false
                 Subscriptions.onResume()
+            }
+            if (transferEnded && resumed) {
+                askForRatingIfDue()
             }
         }
 
@@ -356,6 +370,59 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
             }
         } else if (licensesPanel.visibility != View.VISIBLE && !licensesButton.hasFocus()) {
             licensesButton.requestFocus()
+        }
+    }
+
+    // ---- rating request (T-AIRRELAY-BEWERTUNG, RatingPrompt.kt) ----
+
+    private var ratingDialog: AlertDialog? = null
+
+    private fun today(): Long {
+        val now = System.currentTimeMillis()
+        return localEpochDay(now, java.util.TimeZone.getDefault().getOffset(now))
+    }
+
+    private fun askForRatingIfDue() {
+        val state = RatingStore(UsageStore(this)).load()
+        if (state.decision(LicenseGate.subscribed(), today()) == RatingDecision.ASK) {
+            showRatingDialog()
+        }
+    }
+
+    /** The dialog itself; Back counts as "Later". Debug builds can open it from adb (DebugHooks). */
+    fun showRatingDialog() {
+        if (ratingDialog?.isShowing == true) {
+            return
+        }
+        val store = RatingStore(UsageStore(this))
+        fun answer(a: RatingAnswer) {
+            store.save(store.load().withAnswer(a, today()))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.rating_title, getString(R.string.app_name)))
+            .setMessage(R.string.rating_body)
+            .setPositiveButton(R.string.rating_yes) { _, _ ->
+                answer(RatingAnswer.YES)
+                openStorePage()
+            }
+            .setNeutralButton(R.string.rating_later) { _, _ -> answer(RatingAnswer.LATER) }
+            .setNegativeButton(R.string.rating_no) { _, _ -> answer(RatingAnswer.NO_THANKS) }
+            .setOnCancelListener { answer(RatingAnswer.LATER) }
+            .create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus() }
+        ratingDialog = dialog
+        dialog.show()
+    }
+
+    /** Store app first, its web page as the fallback. */
+    private fun openStorePage() {
+        for (link in RatingLinks.forStore(BuildConfig.FLAVOR, packageName)) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: ActivityNotFoundException) {
+                continue
+            }
         }
     }
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_title">Gostas de %1$s?</string>
+    <string name="rating_body">Uma avaliação na loja de apps ajuda muito. Obrigado!</string>
+    <string name="rating_yes">Avaliar</string>
+    <string name="rating_later">Mais tarde</string>
+    <string name="rating_no">Não, obrigado</string>
+</resources>

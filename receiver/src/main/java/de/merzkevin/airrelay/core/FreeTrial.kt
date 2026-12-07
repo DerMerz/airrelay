@@ -77,8 +77,22 @@ object UsagePrefs {
     const val FILE = "airrelay_usage"
     const val KEY_TRIAL_USED = "trial_transfers_used"
 
+    /** T-AIRRELAY-BEWERTUNG ([RatingStore]). */
+    const val KEY_RATING_SUCCESS_DAYS = "rating_success_days"
+    const val KEY_RATING_LAST_SUCCESS_DAY = "rating_last_success_day"
+    const val KEY_RATING_LATER_COUNT = "rating_later_count"
+    const val KEY_RATING_LATER_DAY = "rating_later_day"
+    const val KEY_RATING_DONE = "rating_done"
+
     /** Key and kind, for the contract. */
-    val KEYS: Map<String, String> = linkedMapOf(KEY_TRIAL_USED to "int")
+    val KEYS: Map<String, String> = linkedMapOf(
+        KEY_TRIAL_USED to "int",
+        KEY_RATING_SUCCESS_DAYS to "int",
+        KEY_RATING_LAST_SUCCESS_DAY to "long",
+        KEY_RATING_LATER_COUNT to "int",
+        KEY_RATING_LATER_DAY to "long",
+        KEY_RATING_DONE to "boolean",
+    )
 }
 
 /** The trial counter on top of [KeyValueStore]. Survives a restart because the store does. */
