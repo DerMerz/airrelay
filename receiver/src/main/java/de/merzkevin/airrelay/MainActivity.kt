@@ -41,12 +41,14 @@ import de.merzkevin.airrelay.core.Rect
 import de.merzkevin.airrelay.core.Screen
 import de.merzkevin.airrelay.core.Size
 import de.merzkevin.airrelay.core.Skus
+import de.merzkevin.airrelay.core.TrialDecision
 import de.merzkevin.airrelay.core.TermLabel
 import de.merzkevin.airrelay.core.WifiAdvice
 import de.merzkevin.airrelay.core.WifiThresholds
 import de.merzkevin.airrelay.core.afterAttempt
 import de.merzkevin.airrelay.core.backActionFor
 import de.merzkevin.airrelay.core.fitCentered
+import de.merzkevin.airrelay.core.freeTransfersLeft
 import de.merzkevin.airrelay.core.hintSlot
 import de.merzkevin.airrelay.core.isError
 import de.merzkevin.airrelay.core.monthlyEquivalent
@@ -78,6 +80,8 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
     private lateinit var videoSurface: SurfaceView
     private lateinit var connectingText: TextView
     private lateinit var stopHint: TextView
+    private lateinit var trialWarning: TextView
+    private lateinit var trialCounter: TextView
     private lateinit var wifiHint: TextView
     private lateinit var wifiHintVideo: TextView
     /** The Wi-Fi hint is on screen (until a key, the timeout or another screen). */
@@ -152,6 +156,8 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         videoSurface = findViewById(R.id.video_surface)
         connectingText = findViewById(R.id.connecting_text)
         stopHint = findViewById(R.id.stop_hint)
+        trialWarning = findViewById(R.id.trial_warning)
+        trialCounter = findViewById(R.id.trial_counter)
         wifiHint = findViewById(R.id.wifi_hint)
         wifiHintVideo = findViewById(R.id.wifi_hint_video)
         waitingPanel = findViewById(R.id.waiting_panel)
@@ -285,6 +291,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         ipText.visibility = if (video) View.GONE else View.VISIBLE
         licensesButton.visibility = if (video) View.GONE else View.VISIBLE
         connectingText.visibility = if (s == Screen.CONNECTING) View.VISIBLE else View.GONE
+        trialWarning.visibility = if (video && state.trialWarning) View.VISIBLE else View.GONE
         if (video) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             renderWifiHint(s, state, layoutVideo(state.videoSize))
@@ -308,6 +315,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         heroImage.visibility = if (locked) View.GONE else View.VISIBLE
         compactWaitingLayout(locked)
         renderOffer(if (locked) access else null)
+        renderTrialCounter(s)
         errorActions.visibility = if (error) View.VISIBLE else View.GONE
         networkButton.visibility = if (s == Screen.NO_NETWORK) View.VISIBLE else View.GONE
         statusLabel.isActivated = error
@@ -351,6 +359,16 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         }
     }
 
+    /** "2 free transfers left": only without a subscription, while some are left. */
+    private fun renderTrialCounter(s: Screen) {
+        val left = freeTransfersLeft(LicenseGate.trialUsed)
+        val show = !LicenseGate.subscribed() && left > 0 && (s == Screen.WAITING || s == Screen.AUDIO || s == Screen.LOCKED)
+        trialCounter.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            trialCounter.text = resources.getQuantityString(R.plurals.trial_remaining, left, left)
+        }
+    }
+
     private fun firstOfferFocus(): View? = when {
         offerActions.visibility == View.VISIBLE -> optionYearly
         offerRetry.visibility == View.VISIBLE -> offerRetry
@@ -367,7 +385,13 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         }
         val offer = Subscriptions.offer
         offerBox.visibility = View.VISIBLE
-        attemptText.visibility = if (access.afterAttempt()) View.VISIBLE else View.GONE
+        val trialLock = LicenseGate.trialLock
+        attemptText.visibility = if (access.afterAttempt() || trialLock != null) View.VISIBLE else View.GONE
+        attemptText.setText(when (trialLock) {
+            TrialDecision.TIME_UP -> R.string.trial_time_up
+            TrialDecision.USED_UP -> R.string.trial_used_up
+            else -> R.string.attempt_refused
+        })
         val showsOffer = access.showsOffer()
         offerActions.visibility = if (showsOffer) View.VISIBLE else View.GONE
         offerRetry.visibility = when (access) {

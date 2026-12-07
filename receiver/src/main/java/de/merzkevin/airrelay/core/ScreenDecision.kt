@@ -89,9 +89,35 @@ object LicenseGate {
     /** Set once at start ([TestPackage.isTestPackage]); false (store behaviour) until then. */
     @Volatile var testPackage: Boolean = false
 
-    fun current(): Entitlement = TestPackage.entitlement(testPackage, access)
+    /** Free transfers used ([TrialCounter]). Starts closed: until the stored counter is read,
+     *  there is no free transfer. */
+    @Volatile var trialUsed: Int = FreeTrialRules.FREE_TRANSFERS
 
-    /** The decision at a sender's first SETUP: only [Access.UNLOCKED] lets it in
-     *  (in the test package every sender). */
-    fun admitsSender(): Boolean = current() == Entitlement.UNLOCKED
+    /** elapsedRealtime at the start of the running free transfer, -1 if none runs. */
+    @Volatile var freeSinceMs: Long = -1
+
+    /** Why the lock screen shows after a free transfer ([TrialDecision.TIME_UP] or
+     *  [TrialDecision.USED_UP]); null otherwise. The next free transfer clears it. */
+    @Volatile var trialLock: TrialDecision? = null
+
+    /** Subscription, or the test package. */
+    fun subscribed(): Boolean = TestPackage.entitlement(testPackage, access) == Entitlement.UNLOCKED
+
+    /** What the screen shows: unlocked for subscribers, during a free transfer, and while free
+     *  transfers are left (waiting screen with the counter). */
+    fun current(): Entitlement = when {
+        subscribed() -> Entitlement.UNLOCKED
+        freeSinceMs >= 0 -> Entitlement.UNLOCKED
+        trialLock == null && trialUsed < FreeTrialRules.FREE_TRANSFERS -> Entitlement.UNLOCKED
+        else -> Entitlement.LOCKED
+    }
+
+    /** The trial decision right now ([trialDecision]); [nowMs] on the clock of [freeSinceMs]. */
+    fun trial(nowMs: Long): TrialDecision =
+        trialDecision(subscribed(), trialUsed, if (freeSinceMs >= 0) nowMs - freeSinceMs else null)
+
+    /** The decision at a sender's first SETUP: a subscription ([Access.UNLOCKED], in the test
+     *  package every sender) or a running free transfer lets it in. A free transfer is started
+     *  (and counted) before this is asked. */
+    fun admitsSender(): Boolean = subscribed() || freeSinceMs >= 0
 }

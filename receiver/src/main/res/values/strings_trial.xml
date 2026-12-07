@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T-AIRRELAY-GRATISPROBE: free transfers without a subscription -->
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="one">%d free transfer left</item>
+        <item quantity="other">%d free transfers left</item>
+    </plurals>
+    <string name="trial_warning">The free transfer ends in 1 minute.</string>
+    <string name="trial_time_up">The free transfer has ended after 15 minutes.</string>
+    <string name="trial_used_up">You have used all free transfers.</string>
+</resources>

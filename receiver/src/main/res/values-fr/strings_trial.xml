@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="one">Encore %d diffusion gratuite</item>
+        <item quantity="many">Encore %d diffusions gratuites</item>
+        <item quantity="other">Encore %d diffusions gratuites</item>
+    </plurals>
+    <string name="trial_warning">La diffusion gratuite se termine dans 1&#160;minute.</string>
+    <string name="trial_time_up">La diffusion gratuite s’est terminée après 15&#160;minutes.</string>
+    <string name="trial_used_up">Vous avez utilisé toutes les diffusions gratuites.</string>
+</resources>

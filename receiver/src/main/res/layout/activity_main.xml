@@ -159,6 +159,22 @@
                 android:textSize="18sp"
                 tools:text="Bereit zum Spiegeln" />
 
+            <!-- free transfers left without a subscription (T-AIRRELAY-GRATISPROBE) -->
+            <TextView
+                android:id="@+id/trial_counter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/pill"
+                android:paddingStart="16dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="6dp"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                android:visibility="gone"
+                tools:text="Noch 2 Gratis-Übertragungen" />
+
             <TextView
                 android:id="@+id/title_text"
                 android:layout_width="match_parent"
@@ -338,6 +354,23 @@
             android:text="@string/stop_hint"
             android:textColor="@color/text_primary"
             android:textSize="22sp"
+            android:visibility="gone" />
+
+        <!-- the free transfer ends within a minute (T-AIRRELAY-GRATISPROBE) -->
+        <TextView
+            android:id="@+id/trial_warning"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/pill"
+            android:paddingStart="28dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="28dp"
+            android:paddingBottom="14dp"
+            android:text="@string/trial_warning"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
             android:visibility="gone" />
 
         <!-- Wi-Fi hint beside a portrait picture (T-31b), placed in the free strip by code,

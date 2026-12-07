@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="one">%d gratis överföring kvar</item>
+        <item quantity="other">%d gratis överföringar kvar</item>
+    </plurals>
+    <string name="trial_warning">Den gratis överföringen slutar om 1 minut.</string>
+    <string name="trial_time_up">Den gratis överföringen avslutades efter 15 minuter.</string>
+    <string name="trial_used_up">Du har använt alla gratis överföringar.</string>
+</resources>

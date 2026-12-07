@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="one">Nog %d gratis sessie</item>
+        <item quantity="other">Nog %d gratis sessies</item>
+    </plurals>
+    <string name="trial_warning">De gratis sessie eindigt over 1 minuut.</string>
+    <string name="trial_time_up">De gratis sessie is na 15 minuten beëindigd.</string>
+    <string name="trial_used_up">Je hebt alle gratis sessies gebruikt.</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="one">Noch %d Gratis-Übertragung</item>
+        <item quantity="other">Noch %d Gratis-Übertragungen</item>
+    </plurals>
+    <string name="trial_warning">Die Gratis-Übertragung endet in 1 Minute.</string>
+    <string name="trial_time_up">Die Gratis-Übertragung ist nach 15 Minuten beendet.</string>
+    <string name="trial_used_up">Du hast alle Gratis-Übertragungen genutzt.</string>
+</resources>

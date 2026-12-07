@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="other">無料ミラーリング 残り%d回</item>
+    </plurals>
+    <string name="trial_warning">無料ミラーリングはあと1分で終了します。</string>
+    <string name="trial_time_up">無料ミラーリングは15分で終了しました。</string>
+    <string name="trial_used_up">無料ミラーリングをすべて使い切りました。</string>
+</resources>

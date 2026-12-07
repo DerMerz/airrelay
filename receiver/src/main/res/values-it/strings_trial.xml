@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="trial_remaining">
+        <item quantity="one">Ancora %d trasmissione gratuita</item>
+        <item quantity="many">Ancora %d trasmissioni gratuite</item>
+        <item quantity="other">Ancora %d trasmissioni gratuite</item>
+    </plurals>
+    <string name="trial_warning">La trasmissione gratuita termina tra 1 minuto.</string>
+    <string name="trial_time_up">La trasmissione gratuita è terminata dopo 15 minuti.</string>
+    <string name="trial_used_up">Hai usato tutte le trasmissioni gratuite.</string>
+</resources>

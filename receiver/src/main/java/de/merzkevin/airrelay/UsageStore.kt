@@ -1,0 +1,29 @@
+/*
+ * AirRelay, Copyright (C) 2026 Kevin Merz
+ * SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-AirRelay-Amazon-Appstore-SDK-exception
+ * GNU GPL version 3 or later, with the additional permission in LICENSE-EXCEPTION.md.
+ */
+package de.merzkevin.airrelay
+
+import android.content.Context
+import de.merzkevin.airrelay.core.KeyValueStore
+import de.merzkevin.airrelay.core.UsagePrefs
+
+/** [KeyValueStore] in SharedPreferences ([UsagePrefs.FILE]); every write is a synchronous commit. */
+class UsageStore(context: Context) : KeyValueStore {
+    private val prefs = context.applicationContext.getSharedPreferences(UsagePrefs.FILE, Context.MODE_PRIVATE)
+
+    override fun getInt(key: String, default: Int): Int = prefs.getInt(key, default)
+
+    override fun getLong(key: String, default: Long): Long = prefs.getLong(key, default)
+
+    override fun getBoolean(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
+
+    override fun putAll(ints: Map<String, Int>, longs: Map<String, Long>, booleans: Map<String, Boolean>): Boolean {
+        val e = prefs.edit()
+        ints.forEach { (k, v) -> e.putInt(k, v) }
+        longs.forEach { (k, v) -> e.putLong(k, v) }
+        booleans.forEach { (k, v) -> e.putBoolean(k, v) }
+        return e.commit()
+    }
+}

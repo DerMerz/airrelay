@@ -21,6 +21,10 @@ data class ReceiverState(
     val wifiAdvice: WifiAdvice = WifiAdvice.NONE,
     /** Raised each time the hint should be shown again; the screen shows it once per value. */
     val wifiHintSeq: Int = 0,
+    /** A free transfer ends within a minute (T-AIRRELAY-GRATISPROBE). */
+    val trialWarning: Boolean = false,
+    /** Raised whenever the free trial changes (counter, lock reason), so the screen redraws. */
+    val trialSeq: Int = 0,
 ) {
     fun screen(entitlement: Entitlement): Screen =
         screenFor(server, mirroring, firstFrameShown, audioSession, entitlement)
@@ -45,5 +49,5 @@ data class ReceiverState(
 
     /** State after the last sender is gone: server fields stay, session fields reset. */
     fun withoutSession(): ReceiverState =
-        copy(connections = 0, mirroring = false, firstFrameShown = false, audioSession = false, videoSize = null)
+        copy(connections = 0, mirroring = false, firstFrameShown = false, audioSession = false, videoSize = null, trialWarning = false)
 }

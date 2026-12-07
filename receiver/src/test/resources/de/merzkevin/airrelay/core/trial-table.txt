@@ -1,0 +1,44 @@
+# T-AIRRELAY-GRATISPROBE: subscribed x used free transfers (0..4) x time of the current transfer
+# time: START = a sender asks to start, 5m and 14m30 = under 15 minutes (14m30 is within the
+# warning minute), 16m = over 15 minutes
+# sub used time   -> decision
+no   0  START  START_FREE
+no   0  5m     FREE_RUNNING
+no   0  14m30  WARN
+no   0  16m    TIME_UP
+no   1  START  START_FREE
+no   1  5m     FREE_RUNNING
+no   1  14m30  WARN
+no   1  16m    TIME_UP
+no   2  START  START_FREE
+no   2  5m     FREE_RUNNING
+no   2  14m30  WARN
+no   2  16m    TIME_UP
+no   3  START  USED_UP
+no   3  5m     FREE_RUNNING
+no   3  14m30  WARN
+no   3  16m    TIME_UP
+no   4  START  USED_UP
+no   4  5m     FREE_RUNNING
+no   4  14m30  WARN
+no   4  16m    TIME_UP
+yes  0  START  SUBSCRIBED
+yes  0  5m     SUBSCRIBED
+yes  0  14m30  SUBSCRIBED
+yes  0  16m    SUBSCRIBED
+yes  1  START  SUBSCRIBED
+yes  1  5m     SUBSCRIBED
+yes  1  14m30  SUBSCRIBED
+yes  1  16m    SUBSCRIBED
+yes  2  START  SUBSCRIBED
+yes  2  5m     SUBSCRIBED
+yes  2  14m30  SUBSCRIBED
+yes  2  16m    SUBSCRIBED
+yes  3  START  SUBSCRIBED
+yes  3  5m     SUBSCRIBED
+yes  3  14m30  SUBSCRIBED
+yes  3  16m    SUBSCRIBED
+yes  4  START  SUBSCRIBED
+yes  4  5m     SUBSCRIBED
+yes  4  14m30  SUBSCRIBED
+yes  4  16m    SUBSCRIBED

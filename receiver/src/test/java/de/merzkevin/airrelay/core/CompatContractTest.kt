@@ -69,6 +69,33 @@ class CompatContractTest {
         }
     }
 
+    /**
+     * The contract only grows: every line a released build promised (the txt files in contract/released,
+     * copied at release, never edited) is still promised now.
+     */
+    @Test
+    fun everyReleasedPromiseIsKept() {
+        val released = File(moduleDir, "contract/released").listFiles { f -> f.extension == "txt" }.orEmpty()
+        assertTrue("no released contract found", released.isNotEmpty())
+        val now = CompatContract.build(moduleDir).lines().toSet()
+        for (f in released) {
+            val lost = f.readLines().filter { it.isNotBlank() && it !in now }
+            assertTrue("${f.name}: no longer promised:\n  " + lost.joinToString("\n  "), lost.isEmpty())
+        }
+    }
+
+    @Test
+    fun detectorSeesARemovedOrRenamedPreferenceKey() {
+        val lines = CompatContract.build(moduleDir).lines()
+        for ((key, kind) in UsagePrefs.KEYS) {
+            assertTrue("contract misses stored key $key", "stored-key: ${UsagePrefs.FILE} $key $kind" in lines)
+        }
+        assertTrue("stored-file: shared_prefs/${UsagePrefs.FILE}.xml" in lines)
+        val old = File(moduleDir, "contract/compat-contract.txt").readLines()
+        val renamed = lines.map { it.replace(UsagePrefs.KEY_TRIAL_USED, "trial_used") }
+        assertTrue(old.any { it !in renamed })
+    }
+
     @Test
     fun detectorSeesStoredPreferencesThatAppear() {
         // re-enact the failure this guards against: somebody adds a SharedPreferences key
@@ -200,6 +227,14 @@ object CompatContract {
         }
         lines += "receiver-name-fallback: $FALLBACK_RECEIVER_NAME"
         lines += "receiver-name-max-bytes: $MAX_NAME_BYTES"
+
+        // SharedPreferences (since T-AIRRELAY-GRATISPROBE): every file name at a call site,
+        // and the keys with their kind from UsagePrefs. Keys are only ever added.
+        Regex("getSharedPreferences\\(\\s*([\\w.]+|\"[^\"]*\")").findAll(all).map { it.groupValues[1] }
+            .map { if (it == "UsagePrefs.FILE") UsagePrefs.FILE else it.trim('"') }
+            .toSortedSet()
+            .forEach { lines += "stored-file: shared_prefs/$it.xml" }
+        UsagePrefs.KEYS.forEach { (key, kind) -> lines += "stored-key: ${UsagePrefs.FILE} $key $kind" }
         return lines.joinToString("\n") + "\n"
     }
 }
