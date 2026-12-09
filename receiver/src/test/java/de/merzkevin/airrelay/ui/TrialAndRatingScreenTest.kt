@@ -138,6 +138,22 @@ class TrialAndRatingScreenTest {
         }
     }
 
+    /** While a purchase answers in the box the how-to steps aside, and the name comes back. */
+    @Test
+    fun aPurchaseMessageWithFreeTransfersLeftShowsTheNameInsteadOfTheHowTo() {
+        expired()
+        LicenseGate.trialUsed = 2
+        Subscriptions.debugMessage(de.merzkevin.airrelay.core.OfferMessage.PURCHASE_CANCELLED)
+        val a = open().get()
+        a.onStateChanged(waiting())
+        assertEquals("Der Kauf wurde abgebrochen. Es wurde nichts berechnet.", a.text(R.id.offer_message))
+        assertEquals("Noch 1 Gratis-Übertragung", a.text(R.id.trial_counter))
+        assertEquals(false, a.shown(R.id.steps_block))
+        assertTrue(a.shown(R.id.title_text))
+        assertEquals("Fire TV", a.text(R.id.title_text))
+        Subscriptions.debugMessage(de.merzkevin.airrelay.core.OfferMessage.NONE)
+    }
+
     @Test
     fun aRunningFreeTransferShowsThePictureAndTheWarningInItsLastMinute() {
         expired()

@@ -336,10 +336,11 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         // and button (ScreenFitTest, Prüfer N2: "Try again" squeezed in ja and hi)
         compactWaitingLayout(locked || error)
         renderOffer(if (locked) access else null)
-        // on the lock screen the counter takes the place of the big name (step 3 names the TV),
-        // so the screen keeps the height it had in 0.1.7 (ScreenFitTest)
+        // on the lock screen with the how-to the counter takes the place of the big name (step 3
+        // names the TV), so the screen keeps the height it had in 0.1.7 (ScreenFitTest); without
+        // the how-to there is room and the name stays
         val counter = renderTrialCounter(s)
-        titleText.visibility = if (locked && counter) View.GONE else View.VISIBLE
+        titleText.visibility = if (locked && counter && showSteps) View.GONE else View.VISIBLE
         errorActions.visibility = if (error) View.VISIBLE else View.GONE
         networkButton.visibility = if (s == Screen.NO_NETWORK) View.VISIBLE else View.GONE
         statusLabel.isActivated = error
