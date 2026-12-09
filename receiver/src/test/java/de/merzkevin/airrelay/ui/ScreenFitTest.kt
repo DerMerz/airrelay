@@ -20,6 +20,9 @@ import de.merzkevin.airrelay.ReceiverService
 import de.merzkevin.airrelay.billing.StoreClient
 import de.merzkevin.airrelay.billing.Subscriptions
 import de.merzkevin.airrelay.core.Access
+import de.merzkevin.airrelay.core.FreeTrialRules
+import de.merzkevin.airrelay.core.LicenseGate
+import de.merzkevin.airrelay.core.TrialDecision
 import de.merzkevin.airrelay.core.OfferMessage
 import de.merzkevin.airrelay.core.ReceiverState
 import de.merzkevin.airrelay.core.ServerStatus
@@ -37,6 +40,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowNetworkCapabilities
 
@@ -177,11 +181,11 @@ class ScreenFitTest {
         return false
     }
 
-    /** Everything that is cut off or collides on the screen as it stands, with [where] named. */
-    private fun measure(a: MainActivity, out: Output, where: String): List<String> {
+    /** Everything that is cut off or collides on the screen as it stands, with [where] named.
+     *  [decor] is the activity's window, or a dialog's window on top of it. */
+    private fun measure(a: MainActivity, out: Output, where: String, decor: View = a.window.decorView): List<String> {
         checks++
         val found = ArrayList<String>()
-        val decor = a.window.decorView
         val window = Rect(0, 0, out.widthPx, out.heightPx)
         val views = visibleViews(decor).filter { it.width > 0 && it.height > 0 }
         for (v in views) {
@@ -253,6 +257,38 @@ class ScreenFitTest {
     private fun check(a: MainActivity, out: Output, where: String) {
         settle(a, out)
         problems += measure(a, out, where)
+    }
+
+    /** The rating dialog (T-AIRRELAY-BEWERTUNG) as the TV lays it out: at most the screen, centred. */
+    private fun checkRatingDialog(a: MainActivity, out: Output, where: String) {
+        a.showRatingDialog()
+        ShadowLooper.idleMainLooper()
+        val d = ShadowAlertDialog.getLatestAlertDialog()
+        if (d == null || !d.isShowing) {
+            problems += "$where: rating dialog is not shown"
+            return
+        }
+        val decor = d.window!!.decorView
+        decor.measure(
+            View.MeasureSpec.makeMeasureSpec(out.widthPx, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(out.heightPx, View.MeasureSpec.AT_MOST),
+        )
+        val left = (out.widthPx - decor.measuredWidth) / 2
+        val top = (out.heightPx - decor.measuredHeight) / 2
+        decor.layout(left, top, left + decor.measuredWidth, top + decor.measuredHeight)
+        problems += measure(a, out, where, decor)
+        for (b in listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEUTRAL, android.app.AlertDialog.BUTTON_NEGATIVE)) {
+            val v = d.getButton(b)
+            if (v == null || !v.isShown || v.width == 0) problems += "$where: rating dialog button $b is not on screen"
+        }
+        d.dismiss()
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun trial(used: Int, lock: TrialDecision? = null, running: Boolean = false) {
+        LicenseGate.trialUsed = used
+        LicenseGate.trialLock = lock
+        LicenseGate.freeSinceMs = if (running) 1L else -1L
     }
 
     private fun state(server: ServerStatus = ServerStatus.RUNNING, name: String = names[0], mirroring: Boolean = false,
@@ -366,6 +402,49 @@ class ScreenFitTest {
             // licences open
             a.findViewById<View>(R.id.licenses_button).performClick()
             check(a, out, "$tag licences")
+            a.onKeyDown(KeyEvent.KEYCODE_BACK, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+            if (a.findViewById<View>(R.id.licenses_panel).visibility == View.VISIBLE) problems += "$tag: Back does not close the licences"
+
+            // the free trial (T-AIRRELAY-GRATISPROBE): the lock screen with the counter of free
+            // transfers left, in every state that shows it, with every name
+            for (s in subs().filter { it.expected != Access.UNLOCKED }) for (n in names) {
+                s.set(de)
+                trial(used = 0)
+                a.onStateChanged(state(name = n))
+                check(a, out, "$tag ${s.label} trial_counter 3 [$n]")
+                expectShown(a, R.id.trial_counter, "$tag ${s.label} trial_counter 3 [$n]")
+            }
+            subs()[1].set(de)
+            trial(used = 2)
+            a.onStateChanged(state(name = names[3]))
+            check(a, out, "$tag trial_counter 1")
+            // a purchase from the lock screen while free transfers are left: counter and message
+            for (m in OfferMessage.values().filter { it != OfferMessage.NONE }) {
+                Subscriptions.debugMessage(m)
+                a.onStateChanged(state(name = names[3]))
+                check(a, out, "$tag trial_counter 1 message $m")
+            }
+            Subscriptions.debugMessage(OfferMessage.NONE)
+            // the reason after the last free transfer, above the offer and above "no connection"
+            // (15 minutes can be over after the first free transfer: then the counter shows too)
+            for (s in listOf(subs()[1], subs()[5])) for (lock in listOf(TrialDecision.TIME_UP, TrialDecision.USED_UP)) {
+                s.set(de)
+                trial(used = if (lock == TrialDecision.TIME_UP) 1 else 3, lock = lock)
+                a.onStateChanged(state(name = names[3]))
+                check(a, out, "$tag ${s.label} trial $lock")
+                expectShown(a, R.id.attempt_text, "$tag ${s.label} trial $lock")
+            }
+            // the warning in the last minute of a free transfer, over the picture
+            subs()[1].set(de)
+            trial(used = 1, running = true)
+            showPicture(a, out, state(mirroring = true, firstFrame = true).copy(trialWarning = true))
+            check(a, out, "$tag trial warning")
+            expectShown(a, R.id.trial_warning, "$tag trial warning")
+            trial(used = FreeTrialRules.FREE_TRANSFERS)
+            // the rating dialog for subscribers
+            subs()[0].set(de)
+            a.onStateChanged(state(name = names[3]))
+            checkRatingDialog(a, out, "$tag rating dialog")
 
             c.pause().stop().destroy()
         }
@@ -377,7 +456,10 @@ class ScreenFitTest {
     companion object {
         /** 2 outputs x 12 languages x 5 font scales x (1 start + 8 states x 4 names + 7 messages
          *  + 6 refused + 5 statuses x 4 names + 4 audio + 1 connecting + 1 mirroring + 1 licences
-         *  + Wi-Fi: 2 texts x 4 names waiting + 3 portrait pictures x 2 texts + 1 landscape + 1 after). */
-        const val CASES = 2 * 12 * 5 * (1 + 8 * 4 + 7 + 6 + 5 * 4 + 4 + 1 + 1 + 1 + 2 * 4 + 3 * 2 + 1 + 1)
+         *  + Wi-Fi: 2 texts x 4 names waiting + 3 portrait pictures x 2 texts + 1 landscape + 1 after
+         *  + trial: 6 states x 4 names with 3 left + 1 with 1 left + 7 messages + 2 states x 2 reasons
+         *  + 1 warning + 1 rating dialog). */
+        const val CASES = 2 * 12 * 5 * (1 + 8 * 4 + 7 + 6 + 5 * 4 + 4 + 1 + 1 + 1 + 2 * 4 + 3 * 2 + 1 + 1 +
+            6 * 4 + 1 + 7 + 2 * 2 + 1 + 1)
     }
 }

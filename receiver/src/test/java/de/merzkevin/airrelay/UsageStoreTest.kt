@@ -29,5 +29,9 @@ class UsageStoreTest {
         assertEquals(1, TrialCounter(UsageStore(app)).used)
         val raw = app.getSharedPreferences(UsagePrefs.FILE, Context.MODE_PRIVATE)
         assertEquals(1, raw.getInt(UsagePrefs.KEY_TRIAL_USED, -1))
+        // given back (subscription confirmed during the transfer): still an int on disk
+        assertTrue(TrialCounter(UsageStore(app)).refundOne())
+        assertEquals(0, TrialCounter(UsageStore(app)).used)
+        assertEquals(0, raw.getInt(UsagePrefs.KEY_TRIAL_USED, -1))
     }
 }

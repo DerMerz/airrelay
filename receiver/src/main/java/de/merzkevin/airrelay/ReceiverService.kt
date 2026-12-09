@@ -39,6 +39,7 @@ import de.merzkevin.airrelay.bridge.NativeBridge
 import de.merzkevin.airrelay.bridge.NativeCallbacks
 import de.merzkevin.airrelay.core.Entitlement
 import de.merzkevin.airrelay.core.FreeTrialRules
+import de.merzkevin.airrelay.core.FreeTrialSession
 import de.merzkevin.airrelay.core.HlsPolicy
 import de.merzkevin.airrelay.core.LicenseGate
 import de.merzkevin.airrelay.core.NetworkCatchUps
@@ -50,7 +51,6 @@ import de.merzkevin.airrelay.core.ServerStatus
 import de.merzkevin.airrelay.core.Size
 import de.merzkevin.airrelay.core.TestPackage
 import de.merzkevin.airrelay.core.TrialCounter
-import de.merzkevin.airrelay.core.TrialDecision
 import de.merzkevin.airrelay.core.WifiAdvice
 import de.merzkevin.airrelay.core.advertisedSize
 import de.merzkevin.airrelay.core.airplayVolumeToGainQ15
@@ -140,8 +140,8 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
         startInForeground()
         // before the server: the gate must know the stored status when the first sender comes
         Subscriptions.init(this)
-        trialCounter = TrialCounter(UsageStore(this))
-        LicenseGate.trialUsed = trialCounter.used
+        trial = FreeTrialSession(TrialCounter(UsageStore(this)), SystemClock::elapsedRealtime, trialTimer, trialActions)
+        trial.load()
         serverThread = HandlerThread("server").apply { start() }
         server = Handler(serverThread.looper)
         renderer = VideoRenderer(this, codecSize())
@@ -164,7 +164,7 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
     override fun onBind(intent: Intent): IBinder = binder
 
     override fun onDestroy() {
-        main.removeCallbacks(trialTick)
+        main.removeCallbacksAndMessages(trialToken)
         contentResolver.unregisterContentObserver(nameObserver)
         try { connectivity.unregisterNetworkCallback(networkCallback) } catch (_: Exception) {}
         server.post { stopServer() }
@@ -423,59 +423,31 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
         if (last) {
             server.post { if (handle != 0L) NativeBridge.nativeAudioStop(handle) }
             renderer.stopSession()
-            main.post { endFreeTransfer(null) }
+            trial.onLastSenderGone { synchronized(stateLock) { state.connections == 0 } }
         }
     }
 
     // ---- free trial (T-AIRRELAY-GRATISPROBE, FreeTrial.kt) ----
 
-    private lateinit var trialCounter: TrialCounter
-    private val trialMutex = Any()
+    private lateinit var trial: FreeTrialSession
+    private val trialToken = Any()
 
-    /** UxPlay thread, before the gate is asked: starts and counts a free transfer if one is due. */
-    private fun startFreeTransferIfDue() {
-        synchronized(trialMutex) {
-            when (LicenseGate.trial(SystemClock.elapsedRealtime())) {
-                TrialDecision.START_FREE -> {
-                    if (!trialCounter.countOne()) {
-                        Log.w(TAG, "free transfer not stored, refused")
-                        return
-                    }
-                    LicenseGate.trialUsed = trialCounter.used
-                    LicenseGate.trialLock = null
-                    LicenseGate.freeSinceMs = SystemClock.elapsedRealtime()
-                    Log.i(TAG, "free transfer ${LicenseGate.trialUsed} of ${FreeTrialRules.FREE_TRANSFERS} started")
-                    main.removeCallbacks(trialTick)
-                    main.postDelayed(trialTick, FreeTrialRules.TICK_MS)
-                }
-                TrialDecision.USED_UP -> LicenseGate.trialLock = TrialDecision.USED_UP
-                else -> return
-            }
-        }
-        update { it.copy(trialSeq = it.trialSeq + 1) }
+    /** Ticks on the main thread; onDestroy removes the ones still waiting. */
+    private val trialTimer = FreeTrialSession.Timer { delayMs, run ->
+        main.postAtTime({ run() }, trialToken, SystemClock.uptimeMillis() + delayMs)
     }
 
-    /** Main thread, every [FreeTrialRules.TICK_MS] while a free transfer runs. */
-    private val trialTick: Runnable = object : Runnable {
-        override fun run() {
-            if (LicenseGate.freeSinceMs < 0) {
-                return
-            }
-            when (LicenseGate.trial(SystemClock.elapsedRealtime())) {
-                TrialDecision.SUBSCRIBED -> endFreeTransfer(null)
-                TrialDecision.TIME_UP -> {
-                    Log.i(TAG, "free transfer over after ${FreeTrialRules.MAX_TRANSFER_MS / 60_000} minutes")
-                    hls?.stop()
-                    stopMirroring()
-                    endFreeTransfer(TrialDecision.TIME_UP)
-                    bringToFront(FrontReason.SENDER_REFUSED)
-                }
-                TrialDecision.WARN -> {
-                    update { it.copy(trialWarning = true) }
-                    main.postDelayed(this, FreeTrialRules.TICK_MS)
-                }
-                else -> main.postDelayed(this, FreeTrialRules.TICK_MS)
-            }
+    private val trialActions = object : FreeTrialSession.Actions {
+        override fun changed() = update { it.copy(trialWarning = false, trialSeq = it.trialSeq + 1) }
+
+        override fun warn() = update { it.copy(trialWarning = true) }
+
+        /** Main thread (a tick). GuardsExistTest pins these three calls. */
+        override fun timeUp() {
+            Log.i(TAG, "free transfer over after ${FreeTrialRules.MAX_TRANSFER_MS / 60_000} minutes")
+            hls?.stop()
+            stopMirroring()
+            bringToFront(FrontReason.SENDER_REFUSED)
         }
     }
 
@@ -494,28 +466,13 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
         }
     }
 
-    /** Main thread: the free transfer is over (sender gone, time up, or subscribed meanwhile). */
-    private fun endFreeTransfer(lock: TrialDecision?) {
-        main.removeCallbacks(trialTick)
-        synchronized(trialMutex) {
-            if (LicenseGate.freeSinceMs < 0 && lock == null) {
-                return
-            }
-            LicenseGate.freeSinceMs = -1
-            if (lock != null) {
-                LicenseGate.trialLock = lock
-            }
-        }
-        update { it.copy(trialWarning = false, trialSeq = it.trialSeq + 1) }
-    }
-
     /**
      * First SETUP of a sender (UxPlay thread). Without a subscription the sender is refused
      * before any stream exists (native side answers 403), and the TV shows why.
      * A session that was admitted keeps running even if the subscription runs out during it.
      */
     override fun onClientRequest(): Boolean {
-        startFreeTransferIfDue()
+        trial.onSenderAsks()
         val admitted = LicenseGate.admitsSender()
         if (!admitted) {
             Log.i(TAG, "sender refused: ${LicenseGate.access}")

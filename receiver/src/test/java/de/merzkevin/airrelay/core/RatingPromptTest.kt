@@ -110,7 +110,7 @@ class RatingPromptTest {
         assertTrue(RatingStore(disk).save(s))
         assertEquals(s, RatingStore(disk).load())
         val keys = disk.ints.keys + disk.longs.keys + disk.booleans.keys
-        assertEquals(UsagePrefs.KEYS.keys - UsagePrefs.KEY_TRIAL_USED, keys)
+        assertEquals(UsagePrefs.KEYS.toSet() - UsagePrefs.KEY_TRIAL_USED, keys)
     }
 
     @Test

@@ -103,12 +103,14 @@ object LicenseGate {
     /** Subscription, or the test package. */
     fun subscribed(): Boolean = TestPackage.entitlement(testPackage, access) == Entitlement.UNLOCKED
 
-    /** What the screen shows: unlocked for subscribers, during a free transfer, and while free
-     *  transfers are left (waiting screen with the counter). */
+    /** What the screen shows: unlocked for subscribers and during a free transfer. Without a
+     *  subscription and between free transfers it is the lock screen with the offer (as in 0.1.7)
+     *  and the counter of free transfers left, so the subscription can be taken at any time
+     *  (Prüfer N5). Whether a sender may start is [admitsSender], after
+     *  [FreeTrialSession.onSenderAsks]. */
     fun current(): Entitlement = when {
         subscribed() -> Entitlement.UNLOCKED
         freeSinceMs >= 0 -> Entitlement.UNLOCKED
-        trialLock == null && trialUsed < FreeTrialRules.FREE_TRANSFERS -> Entitlement.UNLOCKED
         else -> Entitlement.LOCKED
     }
 

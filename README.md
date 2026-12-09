@@ -159,6 +159,11 @@ Decisions with more than two cases are pure functions with a hand-written table:
   H.264 only, 1920x1080, 60 fps. HLS video on since 0.1.5 (before: off).
 - Without an active subscription or trial a sender is refused with "403 Forbidden", at SETUP for
   mirroring and sound (patch 0007) and at /play for a video (patch 0009).
+- Free trial (since the release after 0.1.7): without a subscription, three free transfers of up
+  to 15 minutes each, a warning one minute before the end, counted in
+  `shared_prefs/airrelay_usage.xml` (`FreeTrialSession`). Between them the lock screen shows the
+  offer with the number of free transfers left. A transfer during which the subscription is
+  confirmed is given back.
 - Port 7000. If it is taken (a second receiver app), the receiver uses a free port; senders
   read it from dns-sd.
 - When mirroring starts: the service brings the app to the front, full screen, picture fitted the

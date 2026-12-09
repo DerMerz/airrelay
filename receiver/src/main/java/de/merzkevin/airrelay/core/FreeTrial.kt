@@ -84,14 +84,15 @@ object UsagePrefs {
     const val KEY_RATING_LATER_DAY = "rating_later_day"
     const val KEY_RATING_DONE = "rating_done"
 
-    /** Key and kind, for the contract. */
-    val KEYS: Map<String, String> = linkedMapOf(
-        KEY_TRIAL_USED to "int",
-        KEY_RATING_SUCCESS_DAYS to "int",
-        KEY_RATING_LAST_SUCCESS_DAY to "long",
-        KEY_RATING_LATER_COUNT to "int",
-        KEY_RATING_LATER_DAY to "long",
-        KEY_RATING_DONE to "boolean",
+    /** Every key, in the order of the contract. The kind of each is not listed here: the
+     *  contract records what [TrialCounter] and [RatingStore] really write and read (Prüfer N4). */
+    val KEYS: List<String> = listOf(
+        KEY_TRIAL_USED,
+        KEY_RATING_SUCCESS_DAYS,
+        KEY_RATING_LAST_SUCCESS_DAY,
+        KEY_RATING_LATER_COUNT,
+        KEY_RATING_LATER_DAY,
+        KEY_RATING_DONE,
     )
 }
 
@@ -101,4 +102,152 @@ class TrialCounter(private val store: KeyValueStore) {
 
     /** Counts one free transfer; false if it could not be stored (then it must not start). */
     fun countOne(): Boolean = store.putAll(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to used + 1))
+
+    /** Gives one back: the subscription was confirmed while the transfer ran (a subscriber whose
+     *  status was still being checked must not lose a free transfer). Never below 0. */
+    fun refundOne(): Boolean = store.putAll(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to (used - 1).coerceAtLeast(0)))
+}
+
+/**
+ * The line above the offer on the lock screen. Pure: the trial reasons only speak for a device
+ * without a known subscription ([Access.OFFER], [Access.UNREACHABLE]). A subscriber whose status
+ * is being checked or waits for its confirmation gets the text of that state instead of "all
+ * free transfers used" (Prüfer N7).
+ */
+enum class LockLine { NONE, REFUSED, TIME_UP, USED_UP }
+
+fun lockLine(access: Access, trialLock: TrialDecision?): LockLine {
+    val trialSpeaks = when (access) {
+        Access.OFFER, Access.OFFER_AFTER_ATTEMPT, Access.UNREACHABLE, Access.UNREACHABLE_AFTER_ATTEMPT -> true
+        else -> false
+    }
+    return when {
+        trialSpeaks && trialLock == TrialDecision.TIME_UP -> LockLine.TIME_UP
+        trialSpeaks && trialLock == TrialDecision.USED_UP -> LockLine.USED_UP
+        access.afterAttempt() -> LockLine.REFUSED
+        else -> LockLine.NONE
+    }
+}
+
+/**
+ * Runs the free trial between the receiver service and [LicenseGate]. No Android in here:
+ * clock and timer come from outside, so every step is tested on the JVM (FreeTrialSessionTest).
+ *
+ * Threads: [onSenderAsks] and [onLastSenderGone] come from UxPlay threads, [tick] from the
+ * timer. Every change of the trial fields happens under one lock, and each free transfer has a
+ * number ([generation]): a tick or an end that belongs to an earlier transfer does nothing.
+ */
+class FreeTrialSession(
+    private val counter: TrialCounter,
+    /** Monotonic clock (elapsedRealtime). */
+    private val clock: () -> Long,
+    private val timer: Timer,
+    private val actions: Actions,
+) {
+    fun interface Timer {
+        fun schedule(delayMs: Long, run: () -> Unit)
+    }
+
+    interface Actions {
+        /** Counter or lock reason changed, the warning is off: redraw. */
+        fun changed()
+        /** The running free transfer ends within a minute. */
+        fun warn()
+        /** The 15 minutes are over: end mirroring and video, show the lock screen. */
+        fun timeUp()
+    }
+
+    private val lock = Any()
+    private var generation = 0
+
+    /** At start: the stored counter opens the gate for the free transfers left. */
+    fun load() {
+        synchronized(lock) { LicenseGate.trialUsed = counter.used }
+    }
+
+    /**
+     * A sender's first SETUP, before the gate is asked ([LicenseGate.admitsSender]). Starts and
+     * counts a free transfer if one is due; a transfer that runs already goes on uncounted
+     * (a second connection of the same iPhone, e.g. mirroring to video).
+     */
+    fun onSenderAsks() {
+        val started: Int
+        synchronized(lock) {
+            when (LicenseGate.trial(clock())) {
+                TrialDecision.START_FREE -> {
+                    if (!counter.countOne()) {
+                        return
+                    }
+                    LicenseGate.trialUsed = counter.used
+                    LicenseGate.trialLock = null
+                    LicenseGate.freeSinceMs = clock()
+                    started = ++generation
+                }
+                TrialDecision.USED_UP -> {
+                    LicenseGate.trialLock = TrialDecision.USED_UP
+                    started = -1
+                }
+                else -> return
+            }
+        }
+        if (started >= 0) {
+            schedule(started)
+        }
+        actions.changed()
+    }
+
+    /**
+     * The last sender is gone. The free transfer ends here and now, on the caller's thread and
+     * under the lock: a sender that comes back at once finds no running transfer, so its
+     * transfer is counted and limited to 15 minutes again (Prüfer N6). [stillGone] is asked
+     * under the lock: a sender that connected in the meantime (another UxPlay thread) and was
+     * let in by the running transfer keeps it, with the limit it already has.
+     */
+    fun onLastSenderGone(stillGone: () -> Boolean = { true }) {
+        if (end(null, null, stillGone)) {
+            actions.changed()
+        }
+    }
+
+    /** Timer: looks at the free transfer number [gen]. */
+    fun tick(gen: Int) {
+        val d = synchronized(lock) {
+            if (gen != generation || LicenseGate.freeSinceMs < 0) {
+                return
+            }
+            LicenseGate.trial(clock())
+        }
+        when (d) {
+            TrialDecision.SUBSCRIBED -> if (end(gen, null)) actions.changed()
+            TrialDecision.TIME_UP -> if (end(gen, TrialDecision.TIME_UP)) {
+                actions.changed()
+                actions.timeUp()
+            }
+            TrialDecision.WARN -> {
+                actions.warn()
+                schedule(gen)
+            }
+            else -> schedule(gen)
+        }
+    }
+
+    private fun schedule(gen: Int) = timer.schedule(FreeTrialRules.TICK_MS) { tick(gen) }
+
+    /** Ends the running free transfer ([gen] null: whichever runs); false if none (or another) runs. */
+    private fun end(gen: Int?, reason: TrialDecision?, stillGone: () -> Boolean = { true }): Boolean {
+        synchronized(lock) {
+            if (LicenseGate.freeSinceMs < 0 || (gen != null && gen != generation) || !stillGone()) {
+                return false
+            }
+            generation++
+            LicenseGate.freeSinceMs = -1
+            if (reason != null) {
+                LicenseGate.trialLock = reason
+            }
+            if (LicenseGate.subscribed() && counter.refundOne()) {
+                LicenseGate.trialUsed = counter.used
+            }
+        }
+        return true
+    }
 }

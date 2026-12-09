@@ -87,13 +87,43 @@ class CompatContractTest {
     @Test
     fun detectorSeesARemovedOrRenamedPreferenceKey() {
         val lines = CompatContract.build(moduleDir).lines()
-        for ((key, kind) in UsagePrefs.KEYS) {
-            assertTrue("contract misses stored key $key", "stored-key: ${UsagePrefs.FILE} $key $kind" in lines)
+        for (key in UsagePrefs.KEYS) {
+            assertTrue("contract misses stored key $key", lines.any { it.startsWith("stored-key: ${UsagePrefs.FILE} $key ") })
         }
         assertTrue("stored-file: shared_prefs/${UsagePrefs.FILE}.xml" in lines)
         val old = File(moduleDir, "contract/compat-contract.txt").readLines()
         val renamed = lines.map { it.replace(UsagePrefs.KEY_TRIAL_USED, "trial_used") }
         assertTrue(old.any { it !in renamed })
+    }
+
+    /**
+     * Prüfer N4: the kind of a key comes from what the code really writes. A later build that
+     * stores rating_later_day as int (same name) would crash on devices holding the long
+     * (ClassCastException in getInt); the contract line changes with it.
+     */
+    @Test
+    fun detectorSeesAKeyThatChangesItsKind() {
+        val usage = CompatContract.recordUsage()
+        assertEquals("every key is written", UsagePrefs.KEYS.toSet(), usage.written.keys)
+        assertEquals("every key is read", UsagePrefs.KEYS.toSet(), usage.read.keys)
+        val lines = CompatContract.usageLines(usage)
+        assertTrue(lines.toString(), "stored-key: ${UsagePrefs.FILE} ${UsagePrefs.KEY_RATING_LATER_DAY} long" in lines)
+        // re-enact it: the same writes, one of them as int
+        val asInt = CompatContract.RecordingStore()
+        asInt.putAll(ints = mapOf(UsagePrefs.KEY_RATING_LATER_DAY to 1))
+        val changed = CompatContract.usageLines(CompatContract.Usage(usage.written + asInt.written, usage.read))
+        assertNotEquals(lines, changed)
+        assertTrue(changed.toString(), "stored-key: ${UsagePrefs.FILE} ${UsagePrefs.KEY_RATING_LATER_DAY} int" in changed)
+    }
+
+    /** What is written as one kind must be read as that kind, or getX throws on the device. */
+    @Test
+    fun everyStoredKeyIsReadAsTheKindItIsWritten() {
+        val usage = CompatContract.recordUsage()
+        for (key in UsagePrefs.KEYS) {
+            assertEquals("$key: written ${usage.written[key]}, read ${usage.read[key]}", 1, usage.written[key]?.size)
+            assertEquals("$key: written ${usage.written[key]}, read ${usage.read[key]}", usage.written[key], usage.read[key])
+        }
     }
 
     @Test
@@ -229,12 +259,51 @@ object CompatContract {
         lines += "receiver-name-max-bytes: $MAX_NAME_BYTES"
 
         // SharedPreferences (since T-AIRRELAY-GRATISPROBE): every file name at a call site,
-        // and the keys with their kind from UsagePrefs. Keys are only ever added.
+        // and the keys with the kind the real code writes them in. Keys are only ever added.
         Regex("getSharedPreferences\\(\\s*([\\w.]+|\"[^\"]*\")").findAll(all).map { it.groupValues[1] }
             .map { if (it == "UsagePrefs.FILE") UsagePrefs.FILE else it.trim('"') }
             .toSortedSet()
             .forEach { lines += "stored-file: shared_prefs/$it.xml" }
-        UsagePrefs.KEYS.forEach { (key, kind) -> lines += "stored-key: ${UsagePrefs.FILE} $key $kind" }
+        lines += usageLines(recordUsage())
         return lines.joinToString("\n") + "\n"
+    }
+
+    /** Calls on a [KeyValueStore]: key to the kinds (int, long, boolean) it was used with. */
+    class Usage(val written: Map<String, Set<String>>, val read: Map<String, Set<String>>)
+
+    class RecordingStore : KeyValueStore {
+        val written = LinkedHashMap<String, MutableSet<String>>()
+        val read = LinkedHashMap<String, MutableSet<String>>()
+        private fun r(key: String, kind: String) = read.getOrPut(key) { sortedSetOf() }.add(kind)
+        private fun w(key: String, kind: String) = written.getOrPut(key) { sortedSetOf() }.add(kind)
+        override fun getInt(key: String, default: Int): Int = default.also { r(key, "int") }
+        override fun getLong(key: String, default: Long): Long = default.also { r(key, "long") }
+        override fun getBoolean(key: String, default: Boolean): Boolean = default.also { r(key, "boolean") }
+        override fun putAll(ints: Map<String, Int>, longs: Map<String, Long>, booleans: Map<String, Boolean>): Boolean {
+            ints.keys.forEach { w(it, "int") }
+            longs.keys.forEach { w(it, "long") }
+            booleans.keys.forEach { w(it, "boolean") }
+            return true
+        }
+    }
+
+    /** Every way the app reads and writes [UsagePrefs.FILE], on the real classes. */
+    fun recordUsage(): Usage {
+        val r = RecordingStore()
+        val counter = TrialCounter(r)
+        counter.used
+        counter.countOne()
+        counter.refundOne()
+        val rating = RatingStore(r)
+        rating.load()
+        rating.save(RatingState(successDays = 1, lastSuccessDay = 2, laterCount = 1, laterDay = 3, done = true))
+        return Usage(r.written, r.read)
+    }
+
+    /** One line per key, in [UsagePrefs.KEYS] order, keys nobody lists at the end; the kind is
+     *  what is written ("int+long" if a key is written in two kinds, which is a bug). */
+    fun usageLines(u: Usage): List<String> {
+        val keys = UsagePrefs.KEYS.filter { it in u.written } + u.written.keys.filter { it !in UsagePrefs.KEYS }
+        return keys.map { "stored-key: ${UsagePrefs.FILE} $it ${u.written.getValue(it).joinToString("+")}" }
     }
 }

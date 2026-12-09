@@ -96,6 +96,28 @@ class GuardsExistTest {
         assertTrue(svc.contains("return admitted"))
     }
 
+    /**
+     * The free trial runs in FreeTrialSession (tested on the JVM, FreeTrialSessionTest); the
+     * service cannot run in a unit test (native library), so its wiring is pinned here: the
+     * session is asked before the gate, the end of the last sender goes straight to it (Prüfer
+     * N6), and the end of the 15 minutes really stops mirroring and video (Prüfer N3).
+     */
+    @Test fun freeTrialIsWiredIntoTheService() {
+        val svc = File(moduleDir, "src/main/java/de/merzkevin/airrelay/ReceiverService.kt").readText()
+        val request = svc.substringAfter("override fun onClientRequest(): Boolean {").substringBefore("return admitted")
+        assertTrue("onClientRequest no longer starts a free transfer before the gate",
+            request.indexOf("trial.onSenderAsks()") in 0 until request.indexOf("val admitted = LicenseGate.admitsSender()"))
+        val destroy = svc.substringAfter("override fun onConnectionDestroy() {").substringBefore("\n    }\n")
+        assertTrue("the last sender's end no longer reaches the trial", destroy.contains("trial.onLastSenderGone { synchronized(stateLock) { state.connections == 0 } }"))
+        assertFalse("the trial end must not wait for the main thread (N6)", destroy.contains("main.post { trial"))
+        val timeUp = svc.substringAfter("override fun timeUp() {").substringBefore("\n        }\n")
+        for (call in listOf("hls?.stop()", "stopMirroring()", "bringToFront(FrontReason.SENDER_REFUSED)")) {
+            assertTrue("timeUp lost $call", timeUp.contains(call))
+        }
+        assertTrue(svc.contains("trial.load()"))
+        assertTrue(svc.contains("main.removeCallbacksAndMessages(trialToken)"))
+    }
+
     @Test fun testPackageSkipIsBoundToDebugAndSuffix() {
         // the test package skips the gate; that must stay tied to the debug build and ".dev"
         val subs = File(moduleDir, "src/main/java/de/merzkevin/airrelay/billing/Subscriptions.kt").readText()
@@ -237,7 +259,14 @@ class GuardsExistTest {
             "ui/WifiHintTest.kt" to listOf("itGoesByItselfAfterTwelveSecondsAndStaysGone", "anyKeyOfTheRemoteTakesItAway",
                 "reopeningTheAppDoesNotRepeatAHintAlreadySeen", "theFirstOkOnlyTakesTheHintAway",
                 "okHeldDownWhileTakingTheHintAwayPressesNothing"),
-            "ui/ScreenFitTest.kt" to listOf("R.id.wifi_hint_video", "lies on the picture", "expectShown(a, R.id.wifi_hint_video"),
+            "ui/ScreenFitTest.kt" to listOf("R.id.wifi_hint_video", "lies on the picture", "expectShown(a, R.id.wifi_hint_video",
+                "rating dialog", "trial_counter"),
+            "core/FreeTrialSessionTest.kt" to listOf("threeFreeTransfersThenTheFourthIsRefused",
+                "aFreeTransferWarnsAfterFourteenMinutesAndEndsAfterFifteen", "aSenderThatComesBackAtOnceStartsANewCountedTransfer",
+                "aSubscriptionConfirmedDuringAFreeTransferGivesItBack"),
+            "core/LicenseGateTest.kt" to listOf("gateOverTheFullCrossProduct", "lockLineOverTheFullCrossProduct"),
+            "ui/TrialAndRatingScreenTest.kt" to listOf("theRatingDialogComesAfterATransferEndsOnTheFifthDay",
+                "theRemoteReachesEveryButtonOfTheRatingDialog"),
         )
         for ((path, wanted) in names) {
             val f = File(moduleDir, "src/test/java/de/merzkevin/airrelay/$path")

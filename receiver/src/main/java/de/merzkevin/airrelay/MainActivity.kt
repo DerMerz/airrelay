@@ -48,7 +48,7 @@ import de.merzkevin.airrelay.core.Rect
 import de.merzkevin.airrelay.core.Screen
 import de.merzkevin.airrelay.core.Size
 import de.merzkevin.airrelay.core.Skus
-import de.merzkevin.airrelay.core.TrialDecision
+import de.merzkevin.airrelay.core.LockLine
 import de.merzkevin.airrelay.core.TermLabel
 import de.merzkevin.airrelay.core.WifiAdvice
 import de.merzkevin.airrelay.core.WifiThresholds
@@ -60,6 +60,7 @@ import de.merzkevin.airrelay.core.hintSlot
 import de.merzkevin.airrelay.core.decision
 import de.merzkevin.airrelay.core.isError
 import de.merzkevin.airrelay.core.localEpochDay
+import de.merzkevin.airrelay.core.lockLine
 import de.merzkevin.airrelay.core.monthlyEquivalent
 import de.merzkevin.airrelay.core.offerHeadlineTrialDays
 import de.merzkevin.airrelay.core.showsOffer
@@ -321,15 +322,24 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         ipText.text = state.ip?.let { getString(R.string.ip_address, it) } ?: ""
 
         val error = s.isError()
-        // after a refused attempt the how-to is known already; the offer needs the room
-        val showSteps = s == Screen.WAITING || s == Screen.STARTING || (locked && !access.afterAttempt())
+        // after a refused attempt or a used free transfer the how-to is known already, and while
+        // a purchase or restore answers in the box the viewer is busy with that: the offer needs
+        // the room (ScreenFitTest, Prüfer N2: step 3 cut off in fr, es, it, pt, ja)
+        val offerSpeaks = access.showsOffer() && Subscriptions.offer.message != OfferMessage.NONE
+        val showSteps = s == Screen.WAITING || s == Screen.STARTING ||
+            (locked && lockLine(access, LicenseGate.trialLock) == LockLine.NONE && !offerSpeaks)
         stepsBlock.visibility = if (showSteps) View.VISIBLE else View.GONE
         bodyText.visibility = if (s == Screen.AUDIO || error) View.VISIBLE else View.GONE
         statusLabel.visibility = if (locked) View.GONE else View.VISIBLE
         heroImage.visibility = if (locked) View.GONE else View.VISIBLE
-        compactWaitingLayout(locked)
+        // error screens show no Wi-Fi hint, so they lend its room at the bottom to their text
+        // and button (ScreenFitTest, Prüfer N2: "Try again" squeezed in ja and hi)
+        compactWaitingLayout(locked || error)
         renderOffer(if (locked) access else null)
-        renderTrialCounter(s)
+        // on the lock screen the counter takes the place of the big name (step 3 names the TV),
+        // so the screen keeps the height it had in 0.1.7 (ScreenFitTest)
+        val counter = renderTrialCounter(s)
+        titleText.visibility = if (locked && counter) View.GONE else View.VISIBLE
         errorActions.visibility = if (error) View.VISIBLE else View.GONE
         networkButton.visibility = if (s == Screen.NO_NETWORK) View.VISIBLE else View.GONE
         statusLabel.isActivated = error
@@ -427,13 +437,14 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
     }
 
     /** "2 free transfers left": only without a subscription, while some are left. */
-    private fun renderTrialCounter(s: Screen) {
+    private fun renderTrialCounter(s: Screen): Boolean {
         val left = freeTransfersLeft(LicenseGate.trialUsed)
         val show = !LicenseGate.subscribed() && left > 0 && (s == Screen.WAITING || s == Screen.AUDIO || s == Screen.LOCKED)
         trialCounter.visibility = if (show) View.VISIBLE else View.GONE
         if (show) {
             trialCounter.text = resources.getQuantityString(R.plurals.trial_remaining, left, left)
         }
+        return show
     }
 
     private fun firstOfferFocus(): View? = when {
@@ -452,13 +463,14 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         }
         val offer = Subscriptions.offer
         offerBox.visibility = View.VISIBLE
-        val trialLock = LicenseGate.trialLock
-        attemptText.visibility = if (access.afterAttempt() || trialLock != null) View.VISIBLE else View.GONE
-        attemptText.setText(when (trialLock) {
-            TrialDecision.TIME_UP -> R.string.trial_time_up
-            TrialDecision.USED_UP -> R.string.trial_used_up
-            else -> R.string.attempt_refused
-        })
+        val line = lockLine(access, LicenseGate.trialLock)
+        attemptText.visibility = if (line == LockLine.NONE) View.GONE else View.VISIBLE
+        when (line) {
+            LockLine.TIME_UP -> attemptText.setText(R.string.trial_time_up)
+            LockLine.USED_UP -> attemptText.setText(R.string.trial_used_up)
+            LockLine.REFUSED -> attemptText.setText(R.string.attempt_refused)
+            LockLine.NONE -> Unit
+        }
         val showsOffer = access.showsOffer()
         offerActions.visibility = if (showsOffer) View.VISIBLE else View.GONE
         offerRetry.visibility = when (access) {
