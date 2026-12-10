@@ -362,6 +362,44 @@ class TrialAndRatingScreenTest {
         assertTrue("the how-to: choose this TV on the iPhone", a.shown(R.id.steps_block))
     }
 
+    /**
+     * Nachprüfung 10.12., Befund 2: while free transfers are left, a refused iPhone never reads
+     * "mirroring needs a subscription" (the counter could not be stored, or the subscription is
+     * being checked while the iPhone is held after a time-up). With none left, the line of 0.1.7.
+     */
+    @Test
+    fun aRefusedIPhoneWithFreeTransfersLeftReadsNoSubscriptionLine() {
+        val notStarted = "Ein iPhone oder iPad wollte gerade auf diesen Fernseher spiegeln. Die Gratis-Übertragung " +
+            "konnte nicht starten, bitte versuche es in ein paar Minuten noch einmal."
+        val cases = listOf<Triple<() -> Unit, TrialDecision?, String>>(
+            Triple({ expired() }, null, "offer, nothing stored"),
+            Triple({ expired() }, TrialDecision.USED_UP, "offer, stale used-up reason"),
+            Triple({ Subscriptions.debugSet(SubscriptionStatus.UNKNOWN, 0L, false, null, null) }, TrialDecision.TIME_UP, "checking, held after a time-up"),
+        )
+        for ((set, lock, what) in cases) for (used in 0 until FreeTrialRules.FREE_TRANSFERS) {
+            set()
+            LicenseGate.trialUsed = used
+            LicenseGate.trialLock = lock
+            val a = open().get()
+            Subscriptions.onSenderRefused()
+            ShadowLooper.idleMainLooper()
+            a.onStateChanged(waiting())
+            assertTrue("$what used=$used", a.shown(R.id.attempt_text))
+            assertEquals("$what used=$used", notStarted, a.text(R.id.attempt_text))
+            assertFalse("$what used=$used: no subscription line", a.text(R.id.attempt_text).contains("Abo"))
+        }
+        // none left: the sentence of 0.1.7, unchanged
+        expired()
+        LicenseGate.trialUsed = FreeTrialRules.FREE_TRANSFERS
+        LicenseGate.trialLock = null
+        val a = open().get()
+        Subscriptions.onSenderRefused()
+        ShadowLooper.idleMainLooper()
+        a.onStateChanged(waiting())
+        assertEquals(a.getString(R.string.attempt_refused), a.text(R.id.attempt_text))
+        assertTrue(a.text(R.id.attempt_text).contains("aktives Abo"))
+    }
+
     // ---- rating request ----
 
     private fun prefs() = app.getSharedPreferences(UsagePrefs.FILE, Context.MODE_PRIVATE)

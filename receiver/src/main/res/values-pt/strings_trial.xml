@@ -9,4 +9,8 @@
     <string name="trial_time_up">A transmissão grátis terminou após 15 minutos.</string>
     <string name="trial_used_up">Já usaste todas as transmissões grátis.</string>
     <string name="trial_continue">Continuar grátis</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">Os 15 minutos grátis terminaram. Confirme «%1$s» na TV.</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">Um iPhone ou iPad tentou agora duplicar o ecrã nesta TV. A transmissão grátis não pôde começar, tente novamente dentro de alguns minutos.</string>
 </resources>

@@ -9,4 +9,8 @@
     <string name="trial_time_up">The free transfer has ended after 15 minutes.</string>
     <string name="trial_used_up">You have used all free transfers.</string>
     <string name="trial_continue">Continue for free</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">The 15 free minutes are over. Confirm “%1$s” on the TV.</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">An iPhone or iPad just tried to mirror to this TV. The free transfer could not start, please try again in a few minutes.</string>
 </resources>

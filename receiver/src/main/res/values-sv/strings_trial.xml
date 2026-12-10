@@ -8,4 +8,8 @@
     <string name="trial_time_up">Den gratis överföringen avslutades efter 15 minuter.</string>
     <string name="trial_used_up">Du har använt alla gratis överföringar.</string>
     <string name="trial_continue">Fortsätt gratis</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">De 15 gratisminuterna är slut. Bekräfta ”%1$s” på tv:n.</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">En iPhone eller iPad försökte nyss dubblera till den här tv:n. Den gratis överföringen kunde inte starta, försök igen om några minuter.</string>
 </resources>

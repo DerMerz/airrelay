@@ -7,4 +7,8 @@
     <string name="trial_time_up">無料ミラーリングは15分で終了しました。</string>
     <string name="trial_used_up">無料ミラーリングをすべて使い切りました。</string>
     <string name="trial_continue">無料で続ける</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">無料の15分が終了しました。テレビで「%1$s」を選んでください。</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">iPhoneまたはiPadがこのテレビへのミラーリングを試みました。\n無料ミラーリングを開始できませんでした。数分後にお試しください。</string>
 </resources>

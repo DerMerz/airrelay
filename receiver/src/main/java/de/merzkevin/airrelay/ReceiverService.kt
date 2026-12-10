@@ -60,6 +60,7 @@ import de.merzkevin.airrelay.core.catchUpClass
 import de.merzkevin.airrelay.core.deviceIdFor
 import de.merzkevin.airrelay.core.needsFullScreenAlert
 import de.merzkevin.airrelay.core.pickIpv4
+import de.merzkevin.airrelay.core.refusalAlert
 import de.merzkevin.airrelay.core.rssiClass
 import de.merzkevin.airrelay.core.startOutcome
 import de.merzkevin.airrelay.core.wifiAdvice
@@ -597,11 +598,14 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
                 Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val text = if (reason == FrontReason.MIRRORING) R.string.alert_mirroring else R.string.alert_refused
+            // the text fits the reason (Nachprüfung 10.12., Befund 2): "needs a subscription" only
+            // when no free transfer is left; GuardsExistTest pins this call
+            val text = if (reason == FrontReason.MIRRORING) getString(R.string.alert_mirroring) else
+                refusalAlertText(this, refusalAlert(Subscriptions.access, LicenseGate.trialLock, LicenseGate.trialUsed))
             val n = Notification.Builder(this, ALERT_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(R.string.app_name))
-                .setContentText(getString(text))
+                .setContentText(text)
                 .setCategory(Notification.CATEGORY_CALL)
                 .setFullScreenIntent(open, true)
                 .setContentIntent(open)

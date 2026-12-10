@@ -131,13 +131,35 @@ class RatingPromptTest {
     fun theDebugTriggerExistsOnlyInTheDebugBuild() {
         val module = generateSequence(File("").absoluteFile) { it.parentFile }
             .first { File(it, "src/main/AndroidManifest.xml").exists() && File(it, "build.gradle.kts").exists() }
-        val main = File(module, "src/main").walkTopDown().filter { it.isFile }.joinToString("\n") { it.readText() }
-        val release = File(module, "src/release").walkTopDown().filter { it.isFile }.joinToString("\n") { it.readText() }
         val debug = File(module, "src/debug/java/de/merzkevin/airrelay/DebugHooks.kt").readText()
         assertTrue(debug.contains("\"debug_rating\""))
-        assertFalse(main.contains("debug_rating"))
-        assertFalse(release.contains("debug_rating"))
+        // every source set a release build is made of, our own source only, read file by file
+        // (Nachprüfung 10.12., Befund 1: src/main as one string, third_party and the .git folders
+        // of the submodules included, ran out of the 512 MB of the test JVM)
+        val seen = ArrayList<String>()
+        val found = ArrayList<String>()
+        for (set in listOf("main", "release", "amazon", "play")) {
+            for (f in ownSources(File(module, "src/$set"))) {
+                seen += f.relativeTo(module).invariantSeparatorsPath
+                if (f.readText().contains("debug_rating")) found += f.relativeTo(module).invariantSeparatorsPath
+            }
+        }
+        // the scan is not empty: the screen, the service, a layout and the texts were read
+        for (must in listOf("src/main/java/de/merzkevin/airrelay/MainActivity.kt",
+                "src/main/java/de/merzkevin/airrelay/ReceiverService.kt", "src/main/AndroidManifest.xml",
+                "src/main/res/layout/activity_main.xml", "src/main/res/values/strings.xml")) {
+            assertTrue("$must was not read", must in seen)
+        }
+        assertTrue("only ${seen.size} files read", seen.size > 100)
+        assertTrue("no file of third_party or .git is read", seen.none { "third_party" in it || "/.git/" in it })
+        assertEquals("the debug trigger is in a release source", emptyList<String>(), found)
     }
+
+    /** Kotlin, Java, XML and our own C/C++ under [dir], without third_party and .git. */
+    private fun ownSources(dir: File): Sequence<File> =
+        dir.walkTopDown()
+            .onEnter { it.name != "third_party" && it.name != ".git" }
+            .filter { it.isFile && it.extension in setOf("kt", "java", "xml", "c", "cpp", "h") }
 
     companion object {
         /** 2 subscription states x 2 day counts x 4 "Later" counts x 2 waiting times x 2 done. */

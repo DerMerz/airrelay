@@ -8,4 +8,8 @@
     <string name="trial_time_up">De gratis sessie is na 15 minuten beëindigd.</string>
     <string name="trial_used_up">Je hebt alle gratis sessies gebruikt.</string>
     <string name="trial_continue">Gratis doorgaan</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">De 15 gratis minuten zijn voorbij. Bevestig ‘%1$s’ op de tv.</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">Een iPhone of iPad probeerde net naar deze tv te spiegelen. De gratis sessie kon niet starten, probeer het over een paar minuten opnieuw.</string>
 </resources>

@@ -145,30 +145,62 @@ class FreeTrialSessionTest {
     fun anIPhoneThatReconnectsByItselfAfterATimeUpUsesNoFreeTransfer() {
         val disk = FreeTrialTest.MemoryStore()
         val t = timedOut(disk)
+        val timeUpAt = now - FreeTrialRules.TICK_MS // the tick at 15 minutes ended it
         val changedBefore = changed
-        // the iPhone asks again and again, a few seconds apart, for more than three minutes
-        for (k in 1..20) {
+        // the iPhone asks again and again, ten seconds apart, through the whole quiet time
+        var held = 0
+        while (now + 10_000 < timeUpAt + FreeTrialRules.RECONNECT_QUIET_MS) {
             advance(10_000)
             t.onSenderAsks()
-            assertFalse("request $k is held", LicenseGate.admitsSender())
-            assertEquals("request $k counts nothing", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+            held++
+            assertFalse("request $held is held", LicenseGate.admitsSender())
+            assertEquals("request $held counts nothing", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
             assertEquals(1, LicenseGate.trialUsed)
             assertEquals("the lock screen keeps its line", TrialDecision.TIME_UP, LicenseGate.trialLock)
             assertEquals(-1L, LicenseGate.freeSinceMs)
         }
+        assertTrue("$held requests held", held >= 29)
         assertTrue("no timer for a held request", due.isEmpty())
         assertEquals("a held request changes nothing on screen by itself", changedBefore, changed)
-        // every held request starts the quiet time again
-        advance(FreeTrialRules.RECONNECT_QUIET_MS - 1)
+        // the last moment of the 5 minutes, counted from the time-up: still held
+        advance(timeUpAt + FreeTrialRules.RECONNECT_QUIET_MS - 1 - now)
         t.onSenderAsks()
-        assertFalse("still held: the last request was less than the quiet time ago", LicenseGate.admitsSender())
+        assertFalse("1 ms before the end of the quiet time: held", LicenseGate.admitsSender())
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
-        // a real pause: the viewer comes back later and starts the next one from the iPhone
-        advance(FreeTrialRules.RECONNECT_QUIET_MS)
+        // Nachprüfung 10.12., Befund 3: the held requests never extend the hold. 5 minutes after
+        // the time-up the next request starts the next free transfer, although the iPhone never paused
+        advance(1)
         t.onSenderAsks()
-        assertTrue(LicenseGate.admitsSender())
+        assertTrue("the hold ends 5 minutes after the time-up", LicenseGate.admitsSender())
         assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         assertEquals(null, LicenseGate.trialLock)
+    }
+
+    /** Befund 3 of the Nachprüfung: an iPhone that retries for an hour is held 5 minutes at most. */
+    @Test
+    fun anIPhoneThatNeverStopsRetryingIsHeldFiveMinutesAtMost() {
+        for (gap in listOf(1_000L, 59_000L, FreeTrialRules.RECONNECT_QUIET_MS - 1)) {
+            noSubscription()
+            timeUps = 0
+            due.clear()
+            val disk = FreeTrialTest.MemoryStore()
+            val t = timedOut(disk)
+            val timeUpAt = now - FreeTrialRules.TICK_MS
+            var admittedAt = -1L
+            while (now < timeUpAt + 60 * min) {
+                advance(gap)
+                t.onSenderAsks()
+                if (LicenseGate.admitsSender()) {
+                    admittedAt = now
+                    break
+                }
+            }
+            assertTrue("gap $gap: admitted within the hour", admittedAt >= 0)
+            assertTrue("gap $gap: held at least the quiet time", admittedAt - timeUpAt >= FreeTrialRules.RECONNECT_QUIET_MS)
+            assertTrue("gap $gap: held at most one gap longer than the quiet time, got ${admittedAt - timeUpAt} ms",
+                admittedAt - timeUpAt < FreeTrialRules.RECONNECT_QUIET_MS + gap)
+            assertEquals("gap $gap: exactly one more free transfer", 2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        }
     }
 
     @Test

@@ -8,4 +8,8 @@
     <string name="trial_time_up">Die Gratis-Übertragung ist nach 15 Minuten beendet.</string>
     <string name="trial_used_up">Du hast alle Gratis-Übertragungen genutzt.</string>
     <string name="trial_continue">Gratis weiterspiegeln</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">Die 15 Gratis-Minuten sind um. Bestätige am Fernseher „%1$s“.</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">Ein iPhone oder iPad wollte gerade auf diesen Fernseher spiegeln. Die Gratis-Übertragung konnte nicht starten, bitte versuche es in ein paar Minuten noch einmal.</string>
 </resources>

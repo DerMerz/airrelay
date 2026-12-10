@@ -447,6 +447,17 @@ class ScreenFitTest {
                 expectShown(a, R.id.trial_continue, "$tag held after time-up [$n]")
                 expectShown(a, R.id.attempt_text, "$tag held after time-up [$n]")
             }
+            // Nachprüfung 10.12., Befund 2: a refused iPhone while free transfers are left reads
+            // that the free transfer could not start, above the offer, "checking" and "no connection"
+            for (s in listOf(subs()[1], subs()[4], subs()[5])) {
+                s.set(de)
+                trial(used = 1)
+                Subscriptions.onSenderRefused()
+                ShadowLooper.idleMainLooper()
+                a.onStateChanged(state(name = names[3]))
+                check(a, out, "$tag ${s.label} refused with free transfers left")
+                expectShown(a, R.id.attempt_text, "$tag ${s.label} refused with free transfers left")
+            }
             // the warning in the last minute of a free transfer, over the picture
             subs()[1].set(de)
             trial(used = 1, running = true)
@@ -471,8 +482,9 @@ class ScreenFitTest {
          *  + 6 refused + 5 statuses x 4 names + 4 audio + 1 connecting + 1 mirroring + 1 licences
          *  + Wi-Fi: 2 texts x 4 names waiting + 3 portrait pictures x 2 texts + 1 landscape + 1 after
          *  + trial: 6 states x 4 names with 3 left + 1 with 1 left + 7 messages + 2 states x 2 reasons
-         *  + held after time-up x 4 names (Befund 3) + 1 warning + 1 rating dialog). */
+         *  + held after time-up x 4 names (Befund 3) + 3 refused with free transfers left (Nachprüfung
+         *  Befund 2) + 1 warning + 1 rating dialog). */
         const val CASES = 2 * 12 * 5 * (1 + 8 * 4 + 7 + 6 + 5 * 4 + 4 + 1 + 1 + 1 + 2 * 4 + 3 * 2 + 1 + 1 +
-            6 * 4 + 1 + 7 + 2 * 2 + 4 + 1 + 1)
+            6 * 4 + 1 + 7 + 2 * 2 + 4 + 3 + 1 + 1)
     }
 }

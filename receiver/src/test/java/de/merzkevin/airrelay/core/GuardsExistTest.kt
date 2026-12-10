@@ -5,6 +5,7 @@
  */
 package de.merzkevin.airrelay.core
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -121,6 +122,17 @@ class GuardsExistTest {
         assertTrue(main.contains("trialContinue.setOnClickListener { continueFreeTrial() }"))
         assertTrue(main.contains("service?.continueFreeTrial()"))
         assertTrue(svc.contains("main.removeCallbacksAndMessages(trialToken)"))
+        // Nachprüfung 10.12., Befund 2: the full-screen alert takes its text from refusalAlert
+        // (LicenseGateTest) and refusalAlertText (RefusalAlertTextTest, every language), never
+        // "needs a subscription" while free transfers are left
+        val alert = svc.substringAfter("private fun showOpenAlert(reason: FrontReason) {").substringBefore("\n    }\n")
+        assertTrue("the alert no longer asks refusalAlert", alert.contains(
+            "refusalAlertText(this, refusalAlert(Subscriptions.access, LicenseGate.trialLock, LicenseGate.trialUsed))"))
+        assertTrue(alert.contains(".setContentText(text)"))
+        assertEquals("alert_refused only through refusalAlertText", 0, Regex("R\\.string\\.alert_refused").findAll(svc).count())
+        // the lock screen asks the line with the free transfers left, in all three places
+        assertEquals(3, Regex("lockLine\\([^)]*, LicenseGate\\.trialLock, LicenseGate\\.trialUsed\\)").findAll(main).count())
+        assertTrue(main.contains("LockLine.NOT_STARTED -> attemptText.setText(R.string.trial_not_started)"))
     }
 
     @Test fun testPackageSkipIsBoundToDebugAndSuffix() {
@@ -270,15 +282,20 @@ class GuardsExistTest {
                 "aFreeTransferWarnsAfterFourteenMinutesAndEndsAfterFifteen", "aSenderThatComesBackAtOnceStartsANewCountedTransfer",
                 "aSubscriptionConfirmedDuringAFreeTransferGivesItBack",
                 "anIPhoneThatReconnectsByItselfAfterATimeUpUsesNoFreeTransfer", "theButtonOnTheTvStartsTheNextFreeTransferAtOnce",
-                "reconnectHeldMatchesTheTableForEveryCombination"),
-            "core/LicenseGateTest.kt" to listOf("gateOverTheFullCrossProduct", "lockLineOverTheFullCrossProduct"),
+                "reconnectHeldMatchesTheTableForEveryCombination", "anIPhoneThatNeverStopsRetryingIsHeldFiveMinutesAtMost"),
+            "core/LicenseGateTest.kt" to listOf("gateOverTheFullCrossProduct", "lockLineOverTheFullCrossProduct",
+                "theAlertFitsTheReasonOverTheFullCrossProduct", "lockTableTrialLeft"),
+            "core/RatingPromptTest.kt" to listOf("theDebugTriggerExistsOnlyInTheDebugBuild", "onEnter { it.name != \"third_party\" && it.name != \".git\" }"),
             "ui/TrialAndRatingScreenTest.kt" to listOf("theRatingDialogComesAfterATransferEndsOnTheFifthDay",
                 "theRemoteReachesEveryButtonOfTheRatingDialog",
                 // Befund 1 bis 3 (Prüfer 10.12.)
                 "theOfferSaysMirroringIsFreeWhileFreeTransfersAreLeft", "afterFifteenMinutesTheButtonForTheNextFreeTransferHasTheFocus",
-                "theButtonIsThereOnlyAfterATimeUpWithFreeTransfersLeft", "theRatingDialogNamesTheStoreOfThisBuild"),
+                "theButtonIsThereOnlyAfterATimeUpWithFreeTransfersLeft", "theRatingDialogNamesTheStoreOfThisBuild",
+                // Nachprüfung 10.12., Befund 2
+                "aRefusedIPhoneWithFreeTransfersLeftReadsNoSubscriptionLine"),
             "core/OfferTextTest.kt" to listOf("theOfferSentenceFollowsTheFreeTransfersLeft"),
             "res/StoreNameTest.kt" to listOf("everyTextNamesTheStoreOfItsBuild", "theCheckCatchesAWrongStore"),
+            "res/RefusalAlertTextTest.kt" to listOf("noAlertAsksForASubscriptionWhileFreeTransfersAreLeft"),
         )
         for ((path, wanted) in names) {
             val f = File(moduleDir, "src/test/java/de/merzkevin/airrelay/$path")

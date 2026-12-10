@@ -338,7 +338,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         // the room (ScreenFitTest, Prüfer N2: step 3 cut off in fr, es, it, pt, ja)
         val offerSpeaks = access.showsOffer() && Subscriptions.offer.message != OfferMessage.NONE
         val showSteps = s == Screen.WAITING || s == Screen.STARTING ||
-            (locked && lockLine(access, LicenseGate.trialLock) == LockLine.NONE && !offerSpeaks)
+            (locked && lockLine(access, LicenseGate.trialLock, LicenseGate.trialUsed) == LockLine.NONE && !offerSpeaks)
         stepsBlock.visibility = if (showSteps) View.VISIBLE else View.GONE
         bodyText.visibility = if (s == Screen.AUDIO || error) View.VISIBLE else View.GONE
         statusLabel.visibility = if (locked) View.GONE else View.VISIBLE
@@ -477,7 +477,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
             trialCounter.text = resources.getQuantityString(R.plurals.trial_remaining, left, left)
         }
         val canContinue = show && s == Screen.LOCKED &&
-            lockLine(Subscriptions.access, LicenseGate.trialLock) == LockLine.TIME_UP
+            lockLine(Subscriptions.access, LicenseGate.trialLock, LicenseGate.trialUsed) == LockLine.TIME_UP
         // the button takes the focus when it appears, wherever the focus was before the 15
         // minutes ran out: a stray OK then continues for free and never starts a purchase
         if (!canContinue) continueWantsFocus = false
@@ -514,12 +514,13 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         }
         val offer = Subscriptions.offer
         offerBox.visibility = View.VISIBLE
-        val line = lockLine(access, LicenseGate.trialLock)
+        val line = lockLine(access, LicenseGate.trialLock, LicenseGate.trialUsed)
         attemptText.visibility = if (line == LockLine.NONE) View.GONE else View.VISIBLE
         when (line) {
             LockLine.TIME_UP -> attemptText.setText(R.string.trial_time_up)
             LockLine.USED_UP -> attemptText.setText(R.string.trial_used_up)
             LockLine.REFUSED -> attemptText.setText(R.string.attempt_refused)
+            LockLine.NOT_STARTED -> attemptText.setText(R.string.trial_not_started)
             LockLine.NONE -> Unit
         }
         val showsOffer = access.showsOffer()

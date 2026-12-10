@@ -8,4 +8,8 @@
     <string name="trial_time_up">मुफ़्त ट्रांसफ़र 15 मिनट बाद खत्म हो गया।</string>
     <string name="trial_used_up">आपने सभी मुफ़्त ट्रांसफ़र इस्तेमाल कर लिए हैं।</string>
     <string name="trial_continue">मुफ़्त में जारी रखें</string>
+    <!-- Nachprüfung 10.12., Befund 2: the alert after a time-up with free transfers left; %1$s is trial_continue -->
+    <string name="alert_trial_continue">15 मिनट का मुफ़्त समय पूरा हो गया। TV पर “%1$s” चुनें।</string>
+    <!-- a refused iPhone while free transfers are left (lock line and alert) -->
+    <string name="trial_not_started">किसी iPhone या iPad ने अभी इस TV पर मिरर करने की कोशिश की। मुफ़्त ट्रांसफ़र शुरू नहीं हो सका, कृपया कुछ मिनट बाद फिर कोशिश करें।</string>
 </resources>

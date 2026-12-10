@@ -135,6 +135,16 @@ class ScreenShots {
             save(screen(a, out), "$flavor-$lang-${out.name}-gesperrt")
             focusLog.append("$flavor-$lang-${out.name}-gesperrt: ${focusOf(a.window.decorView)}\n")
             assertEquals("gesperrt $lang ${out.name}", "trial_continue touchMode=false", focusOf(a.window.decorView))
+            // Nachprüfung 10.12., Befund 2: refused while free transfers are left (nothing could be stored)
+            expired(lang)
+            LicenseGate.trialUsed = 1
+            LicenseGate.trialLock = null
+            Subscriptions.onSenderRefused()
+            a = open(lang, out)
+            ShadowLooper.idleMainLooper()
+            a.onStateChanged(waiting)
+            save(screen(a, out), "$flavor-$lang-${out.name}-nichtgestartet")
+            focusLog.append("$flavor-$lang-${out.name}-nichtgestartet: ${focusOf(a.window.decorView)}\n")
             // waiting with no free transfer used yet: the offer sentence while free transfers are left
             expired(lang)
             LicenseGate.trialUsed = 0

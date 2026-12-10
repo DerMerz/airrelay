@@ -21,9 +21,11 @@ object FreeTrialRules {
      * After the 15 minutes ran out, a sender that asks again within this time is held at the lock
      * screen instead of starting the next free transfer (Prüfer 10.12., Befund 3): the iPhone
      * reconnects by itself after the receiver ended the transfer, and that must not use up a free
-     * transfer nobody asked for. Every held request starts the time again, so only a real pause
-     * (the viewer stopped and comes back later) or the button on the TV ([FreeTrialSession.continueFree])
-     * starts the next one. Kept in memory only: nothing stored, older builds are not affected.
+     * transfer nobody asked for. The time counts from the time-up and is never extended
+     * (Nachprüfung 10.12., Befund 3): an iPhone that keeps retrying is held for these 5 minutes at
+     * most, then its next request starts the next free transfer. The button on the TV
+     * ([FreeTrialSession.continueFree]) starts it at once. Kept in memory only: nothing stored,
+     * older builds are not affected.
      */
     const val RECONNECT_QUIET_MS = 5L * 60 * 1000
 }
@@ -66,8 +68,8 @@ fun trialDecision(subscribed: Boolean, used: Int, runningMs: Long?): TrialDecisi
 
 /**
  * Whether a sender that asks is held back (Befund 3). Pure. [decision] is what [trialDecision]
- * said for the asking sender, [quietMs] how long ago the last free transfer ran out of time or the
- * last held request came, null if no such end is pending. Only a due free start is ever held: a
+ * said for the asking sender, [quietMs] how long ago the last free transfer ran out of time, null
+ * if no such end is pending (a held request does not move that time). Only a due free start is ever held: a
  * subscriber, a running transfer and "all used" are decided as before.
  */
 fun reconnectHeld(decision: TrialDecision, quietMs: Long?): Boolean =
@@ -131,20 +133,55 @@ class TrialCounter(private val store: KeyValueStore) {
  * without a known subscription ([Access.OFFER], [Access.UNREACHABLE]). A subscriber whose status
  * is being checked or waits for its confirmation gets the text of that state instead of "all
  * free transfers used" (Prüfer N7).
+ *
+ * While free transfers are left ([trialUsed] below [FreeTrialRules.FREE_TRANSFERS]) no line says
+ * that mirroring needs a subscription (Nachprüfung 10.12., Befund 2): a refused iPhone then reads
+ * [LockLine.NOT_STARTED] (the free transfer could not start now: held after a time-up while the
+ * subscription is checked, or the counter could not be stored), and "all free transfers used"
+ * only shows when none is left.
  */
-enum class LockLine { NONE, REFUSED, TIME_UP, USED_UP }
+enum class LockLine { NONE, REFUSED, TIME_UP, USED_UP, NOT_STARTED }
 
-fun lockLine(access: Access, trialLock: TrialDecision?): LockLine {
-    val trialSpeaks = when (access) {
-        Access.OFFER, Access.OFFER_AFTER_ATTEMPT, Access.UNREACHABLE, Access.UNREACHABLE_AFTER_ATTEMPT -> true
-        else -> false
-    }
+private fun Access.trialSpeaks(): Boolean = when (this) {
+    Access.OFFER, Access.OFFER_AFTER_ATTEMPT, Access.UNREACHABLE, Access.UNREACHABLE_AFTER_ATTEMPT -> true
+    else -> false
+}
+
+fun lockLine(access: Access, trialLock: TrialDecision?, trialUsed: Int): LockLine {
+    val speaks = access.trialSpeaks()
+    val left = freeTransfersLeft(trialUsed) > 0
     return when {
-        trialSpeaks && trialLock == TrialDecision.TIME_UP -> LockLine.TIME_UP
-        trialSpeaks && trialLock == TrialDecision.USED_UP -> LockLine.USED_UP
+        speaks && trialLock == TrialDecision.TIME_UP -> LockLine.TIME_UP
+        speaks && trialLock == TrialDecision.USED_UP && !left -> LockLine.USED_UP
+        access.afterAttempt() && left -> LockLine.NOT_STARTED
         access.afterAttempt() -> LockLine.REFUSED
         else -> LockLine.NONE
     }
+}
+
+/**
+ * The text of the full-screen alert that brings the app back when a sender was refused or the
+ * 15 minutes ran out while the app was in the background (Fire OS 8). Pure. It must fit the
+ * reason (Nachprüfung 10.12., Befund 2): "this needs a subscription" only when no free transfer
+ * is left. After a time-up with free transfers left it asks to confirm the next free transfer
+ * on the TV, exactly when the lock screen shows that button ([lockLine] says [LockLine.TIME_UP]).
+ */
+enum class RefusalAlert {
+    /** No free transfer left: "this needs a subscription" (the text of 0.1.7). */
+    SUBSCRIPTION,
+    /** Time-up with free transfers left, button on the lock screen: confirm it on the TV. */
+    CONTINUE_ON_TV,
+    /** Time-up with free transfers left while the subscription is checked (no button): the time-up line. */
+    TIME_UP,
+    /** Free transfers left, none could start now ([LockLine.NOT_STARTED]). */
+    NOT_STARTED,
+}
+
+fun refusalAlert(access: Access, trialLock: TrialDecision?, trialUsed: Int): RefusalAlert = when {
+    freeTransfersLeft(trialUsed) == 0 -> RefusalAlert.SUBSCRIPTION
+    trialLock == TrialDecision.TIME_UP && access.trialSpeaks() -> RefusalAlert.CONTINUE_ON_TV
+    trialLock == TrialDecision.TIME_UP -> RefusalAlert.TIME_UP
+    else -> RefusalAlert.NOT_STARTED
 }
 
 /**
@@ -177,8 +214,9 @@ class FreeTrialSession(
 
     private val lock = Any()
     private var generation = 0
-    /** Clock of the last time-up or held request, -1 if none: see [FreeTrialRules.RECONNECT_QUIET_MS]. */
-    private var heldSinceMs = -1L
+    /** Clock of the last time-up, -1 if none pending: see [FreeTrialRules.RECONNECT_QUIET_MS].
+     *  Set only by a time-up, never by a held request, so the hold is 5 minutes at most. */
+    private var timeUpAtMs = -1L
 
     /** At start: the stored counter opens the gate for the free transfers left. */
     fun load() {
@@ -197,8 +235,7 @@ class FreeTrialSession(
         synchronized(lock) {
             val now = clock()
             val d = LicenseGate.trial(now)
-            if (reconnectHeld(d, if (heldSinceMs >= 0) now - heldSinceMs else null)) {
-                heldSinceMs = now
+            if (reconnectHeld(d, if (timeUpAtMs >= 0) now - timeUpAtMs else null)) {
                 return
             }
             when (d) {
@@ -206,7 +243,7 @@ class FreeTrialSession(
                     if (!counter.countOne()) {
                         return
                     }
-                    heldSinceMs = -1
+                    timeUpAtMs = -1
                     LicenseGate.trialUsed = counter.used
                     LicenseGate.trialLock = null
                     LicenseGate.freeSinceMs = clock()
@@ -245,10 +282,10 @@ class FreeTrialSession(
      */
     fun continueFree() {
         synchronized(lock) {
-            if (heldSinceMs < 0 && LicenseGate.trialLock != TrialDecision.TIME_UP) {
+            if (timeUpAtMs < 0 && LicenseGate.trialLock != TrialDecision.TIME_UP) {
                 return
             }
-            heldSinceMs = -1
+            timeUpAtMs = -1
             if (LicenseGate.trialLock == TrialDecision.TIME_UP) {
                 LicenseGate.trialLock = null
             }
@@ -292,7 +329,7 @@ class FreeTrialSession(
                 LicenseGate.trialLock = reason
             }
             if (reason == TrialDecision.TIME_UP) {
-                heldSinceMs = clock()
+                timeUpAtMs = clock()
             }
             if (LicenseGate.subscribed() && counter.refundOne()) {
                 LicenseGate.trialUsed = counter.used

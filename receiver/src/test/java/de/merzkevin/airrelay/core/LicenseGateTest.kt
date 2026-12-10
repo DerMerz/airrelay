@@ -63,7 +63,7 @@ class LicenseGateTest {
         assertEquals("the cross product has shrunk or grown", 2 * 9 * 5 * 2 * 3, cases)
     }
 
-    /** Access -> line with no trial lock, after TIME_UP, after USED_UP. */
+    /** Access -> line with no trial lock, after TIME_UP, after USED_UP, when NO free transfer is left. */
     private val lockTable: Map<Access, List<LockLine>> = mapOf(
         Access.UNLOCKED to listOf(LockLine.NONE, LockLine.NONE, LockLine.NONE),
         Access.OFFER to listOf(LockLine.NONE, LockLine.TIME_UP, LockLine.USED_UP),
@@ -76,14 +76,75 @@ class LicenseGateTest {
         Access.CONFIRMATION_OVERDUE_AFTER_ATTEMPT to listOf(LockLine.REFUSED, LockLine.REFUSED, LockLine.REFUSED),
     )
 
+    /**
+     * The same while free transfers ARE left (Nachprüfung 10.12., Befund 2): no line says that
+     * mirroring needs a subscription, and "all used" is never claimed.
+     */
+    private val lockTableTrialLeft: Map<Access, List<LockLine>> = mapOf(
+        Access.UNLOCKED to listOf(LockLine.NONE, LockLine.NONE, LockLine.NONE),
+        Access.OFFER to listOf(LockLine.NONE, LockLine.TIME_UP, LockLine.NONE),
+        Access.OFFER_AFTER_ATTEMPT to listOf(LockLine.NOT_STARTED, LockLine.TIME_UP, LockLine.NOT_STARTED),
+        Access.CHECKING to listOf(LockLine.NONE, LockLine.NONE, LockLine.NONE),
+        Access.CHECKING_AFTER_ATTEMPT to listOf(LockLine.NOT_STARTED, LockLine.NOT_STARTED, LockLine.NOT_STARTED),
+        Access.UNREACHABLE to listOf(LockLine.NONE, LockLine.TIME_UP, LockLine.NONE),
+        Access.UNREACHABLE_AFTER_ATTEMPT to listOf(LockLine.NOT_STARTED, LockLine.TIME_UP, LockLine.NOT_STARTED),
+        Access.CONFIRMATION_OVERDUE to listOf(LockLine.NONE, LockLine.NONE, LockLine.NONE),
+        Access.CONFIRMATION_OVERDUE_AFTER_ATTEMPT to listOf(LockLine.NOT_STARTED, LockLine.NOT_STARTED, LockLine.NOT_STARTED),
+    )
+
+    private val locks = listOf(null, TrialDecision.TIME_UP, TrialDecision.USED_UP)
+
     @Test
     fun lockLineOverTheFullCrossProduct() {
         assertEquals("every access state has a row", Access.values().toSet(), lockTable.keys)
+        assertEquals("every access state has a row", Access.values().toSet(), lockTableTrialLeft.keys)
         var cases = 0
-        for ((a, row) in lockTable) for ((i, lock) in listOf(null, TrialDecision.TIME_UP, TrialDecision.USED_UP).withIndex()) {
-            cases++
-            assertEquals("$a $lock", row[i], lockLine(a, lock))
+        for (used in 0..FreeTrialRules.FREE_TRANSFERS + 1) {
+            val table = if (used >= FreeTrialRules.FREE_TRANSFERS) lockTable else lockTableTrialLeft
+            for ((a, row) in table) for ((i, lock) in locks.withIndex()) {
+                cases++
+                assertEquals("$a $lock used=$used", row[i], lockLine(a, lock, used))
+            }
         }
-        assertEquals(9 * 3, cases)
+        assertEquals(5 * 9 * 3, cases)
+    }
+
+    /** Access -> alert with no trial lock, after TIME_UP, after USED_UP, while free transfers are left. */
+    private val alertTableTrialLeft: Map<Access, List<RefusalAlert>> = run {
+        val speaks = listOf(RefusalAlert.NOT_STARTED, RefusalAlert.CONTINUE_ON_TV, RefusalAlert.NOT_STARTED)
+        val silent = listOf(RefusalAlert.NOT_STARTED, RefusalAlert.TIME_UP, RefusalAlert.NOT_STARTED)
+        mapOf(
+            Access.UNLOCKED to silent,
+            Access.OFFER to speaks,
+            Access.OFFER_AFTER_ATTEMPT to speaks,
+            Access.CHECKING to silent,
+            Access.CHECKING_AFTER_ATTEMPT to silent,
+            Access.UNREACHABLE to speaks,
+            Access.UNREACHABLE_AFTER_ATTEMPT to speaks,
+            Access.CONFIRMATION_OVERDUE to silent,
+            Access.CONFIRMATION_OVERDUE_AFTER_ATTEMPT to silent,
+        )
+    }
+
+    /**
+     * Nachprüfung 10.12., Befund 2: the full-screen alert says "this needs a subscription" only
+     * when no free transfer is left, and asks to confirm on the TV exactly when the lock screen
+     * has the button for the next free transfer.
+     */
+    @Test
+    fun theAlertFitsTheReasonOverTheFullCrossProduct() {
+        assertEquals(Access.values().toSet(), alertTableTrialLeft.keys)
+        var cases = 0
+        for (used in 0..FreeTrialRules.FREE_TRANSFERS + 1) for (a in Access.values()) for ((i, lock) in locks.withIndex()) {
+            cases++
+            val want = if (used >= FreeTrialRules.FREE_TRANSFERS) RefusalAlert.SUBSCRIPTION else alertTableTrialLeft.getValue(a)[i]
+            val got = refusalAlert(a, lock, used)
+            assertEquals("$a $lock used=$used", want, got)
+            // the alert and the lock screen tell the same: confirm on the TV only beside the button
+            assertEquals("$a $lock used=$used: button and alert agree",
+                used < FreeTrialRules.FREE_TRANSFERS && lockLine(a, lock, used) == LockLine.TIME_UP,
+                got == RefusalAlert.CONTINUE_ON_TV)
+        }
+        assertEquals(5 * 9 * 3, cases)
     }
 }
