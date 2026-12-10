@@ -6,7 +6,7 @@
 package de.merzkevin.airrelay
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -38,6 +38,7 @@ import de.merzkevin.airrelay.core.FontScale
 import de.merzkevin.airrelay.core.HintPlace
 import de.merzkevin.airrelay.core.LicenseGate
 import de.merzkevin.airrelay.core.OfferMessage
+import de.merzkevin.airrelay.core.OfferBody
 import de.merzkevin.airrelay.core.RatingAnswer
 import de.merzkevin.airrelay.core.RatingDecision
 import de.merzkevin.airrelay.core.RatingLinks
@@ -62,6 +63,7 @@ import de.merzkevin.airrelay.core.isError
 import de.merzkevin.airrelay.core.localEpochDay
 import de.merzkevin.airrelay.core.lockLine
 import de.merzkevin.airrelay.core.monthlyEquivalent
+import de.merzkevin.airrelay.core.offerBodyFor
 import de.merzkevin.airrelay.core.offerHeadlineTrialDays
 import de.merzkevin.airrelay.core.showsOffer
 import de.merzkevin.airrelay.core.showsVideo
@@ -93,6 +95,8 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
     private lateinit var stopHint: TextView
     private lateinit var trialWarning: TextView
     private lateinit var trialCounter: TextView
+    private lateinit var trialRow: View
+    private lateinit var trialContinue: TextView
     private lateinit var wifiHint: TextView
     private lateinit var wifiHintVideo: TextView
     /** The Wi-Fi hint is on screen (until a key, the timeout or another screen). */
@@ -130,6 +134,10 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
     private lateinit var offerMessage: TextView
     /** Access shown last; the yearly term gets the focus once each time the offer appears. */
     private var shownAccess: Access? = null
+
+    /** The button for the next free transfer appeared and has not yet held the focus on screen
+     *  (before the window is attached, a focus request does not stick). */
+    private var continueWantsFocus = false
     private var resumed = false
     /** onResume skipped the Amazon calls because a session was running. */
     private var amazonPending = false
@@ -169,6 +177,8 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         stopHint = findViewById(R.id.stop_hint)
         trialWarning = findViewById(R.id.trial_warning)
         trialCounter = findViewById(R.id.trial_counter)
+        trialRow = findViewById(R.id.trial_row)
+        trialContinue = findViewById(R.id.trial_continue)
         wifiHint = findViewById(R.id.wifi_hint)
         wifiHintVideo = findViewById(R.id.wifi_hint_video)
         waitingPanel = findViewById(R.id.waiting_panel)
@@ -208,6 +218,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         optionMonthly.setOnClickListener { Subscriptions.purchase(Skus.MONTHLY) }
         restoreButton.setOnClickListener { Subscriptions.restore() }
         offerRetry.setOnClickListener { Subscriptions.retry() }
+        trialContinue.setOnClickListener { continueFreeTrial() }
         // the yearly term is the preselected one: outlined even without focus
         optionYearly.isActivated = true
         Subscriptions.init(this)
@@ -335,11 +346,12 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         // error screens show no Wi-Fi hint, so they lend its room at the bottom to their text
         // and button (ScreenFitTest, Prüfer N2: "Try again" squeezed in ja and hi)
         compactWaitingLayout(locked || error)
-        renderOffer(if (locked) access else null)
         // on the lock screen with the how-to the counter takes the place of the big name (step 3
         // names the TV), so the screen keeps the height it had in 0.1.7 (ScreenFitTest); without
-        // the how-to there is room and the name stays
+        // the how-to there is room and the name stays. Before the offer: its focus looks at the
+        // button for the next free transfer.
         val counter = renderTrialCounter(s)
+        renderOffer(if (locked) access else null)
         titleText.visibility = if (locked && counter && showSteps) View.GONE else View.VISIBLE
         errorActions.visibility = if (error) View.VISIBLE else View.GONE
         networkButton.visibility = if (s == Screen.NO_NETWORK) View.VISIBLE else View.GONE
@@ -376,9 +388,12 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
                 retryButton.requestFocus()
             }
         } else if (locked) {
-            if (licensesPanel.visibility != View.VISIBLE && offerBox.findFocus() == null && !licensesButton.hasFocus()) {
-                (firstOfferFocus() ?: licensesButton).requestFocus()
+            if (licensesPanel.visibility != View.VISIBLE && (continueWantsFocus || offerBox.findFocus() == null &&
+                !licensesButton.hasFocus() && !trialContinue.hasFocus())
+            ) {
+                (lockedFirstFocus() ?: licensesButton).requestFocus()
             }
+            if (trialContinue.isShown && trialContinue.isFocused) continueWantsFocus = false
         } else if (licensesPanel.visibility != View.VISIBLE && !licensesButton.hasFocus()) {
             licensesButton.requestFocus()
         }
@@ -386,7 +401,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
 
     // ---- rating request (T-AIRRELAY-BEWERTUNG, RatingPrompt.kt) ----
 
-    private var ratingDialog: AlertDialog? = null
+    private var ratingDialog: Dialog? = null
 
     private fun today(): Long {
         val now = System.currentTimeMillis()
@@ -400,7 +415,11 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         }
     }
 
-    /** The dialog itself; Back counts as "Later". Debug builds can open it from adb (DebugHooks). */
+    /**
+     * The dialog itself, a card in the look of the app (Prüfer 10.12., Befund 2: no grey system
+     * alert with capitals and a store that is not this one). "Rate now" has the focus; Back counts
+     * as "Later". Debug builds can open it from adb (DebugHooks).
+     */
     fun showRatingDialog() {
         if (ratingDialog?.isShowing == true) {
             return
@@ -409,20 +428,28 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         fun answer(a: RatingAnswer) {
             store.save(store.load().withAnswer(a, today()))
         }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(getString(R.string.rating_title, getString(R.string.app_name)))
-            .setMessage(R.string.rating_body)
-            .setPositiveButton(R.string.rating_yes) { _, _ ->
-                answer(RatingAnswer.YES)
-                openStorePage()
-            }
-            .setNeutralButton(R.string.rating_later) { _, _ -> answer(RatingAnswer.LATER) }
-            .setNegativeButton(R.string.rating_no) { _, _ -> answer(RatingAnswer.NO_THANKS) }
-            .setOnCancelListener { answer(RatingAnswer.LATER) }
-            .create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus() }
+        val dialog = Dialog(this, R.style.TvDialog)
+        dialog.setContentView(R.layout.dialog_rating)
+        dialog.findViewById<TextView>(R.id.rating_title_text).text = getString(R.string.rating_title, getString(R.string.app_name))
+        val yes = dialog.findViewById<View>(R.id.rating_button_yes)
+        yes.setOnClickListener {
+            answer(RatingAnswer.YES)
+            dialog.dismiss()
+            openStorePage()
+        }
+        dialog.findViewById<View>(R.id.rating_button_later).setOnClickListener {
+            answer(RatingAnswer.LATER)
+            dialog.dismiss()
+        }
+        dialog.findViewById<View>(R.id.rating_button_no).setOnClickListener {
+            answer(RatingAnswer.NO_THANKS)
+            dialog.dismiss()
+        }
+        dialog.setOnCancelListener { answer(RatingAnswer.LATER) }
+        dialog.setOnShowListener { yes.requestFocus() }
         ratingDialog = dialog
         dialog.show()
+        yes.requestFocus()
     }
 
     /** Store app first, its web page as the fallback. */
@@ -437,7 +464,11 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         }
     }
 
-    /** "2 free transfers left": only without a subscription, while some are left. */
+    /**
+     * "2 free transfers left": only without a subscription, while some are left. After the 15
+     * minutes ran out the button next to it starts the next one (Befund 3): the iPhone that
+     * reconnects by itself is held until then (FreeTrialSession.continueFree).
+     */
     private fun renderTrialCounter(s: Screen): Boolean {
         val left = freeTransfersLeft(LicenseGate.trialUsed)
         val show = !LicenseGate.subscribed() && left > 0 && (s == Screen.WAITING || s == Screen.AUDIO || s == Screen.LOCKED)
@@ -445,8 +476,27 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         if (show) {
             trialCounter.text = resources.getQuantityString(R.plurals.trial_remaining, left, left)
         }
+        val canContinue = show && s == Screen.LOCKED &&
+            lockLine(Subscriptions.access, LicenseGate.trialLock) == LockLine.TIME_UP
+        // the button takes the focus when it appears, wherever the focus was before the 15
+        // minutes ran out: a stray OK then continues for free and never starts a purchase
+        if (!canContinue) continueWantsFocus = false
+        else if (trialContinue.visibility != View.VISIBLE) continueWantsFocus = true
+        trialContinue.visibility = if (canContinue) View.VISIBLE else View.GONE
+        // an empty row would add its margin to screens that had no counter in 0.1.7
+        trialRow.visibility = if (show) View.VISIBLE else View.GONE
         return show
     }
+
+    private fun continueFreeTrial() {
+        service?.continueFreeTrial()
+        Subscriptions.onRefusalAnswered()
+    }
+
+    /** On the lock screen: the button for the next free transfer before the purchase, so a
+     *  stray OK after a time-up does not open a purchase. */
+    private fun lockedFirstFocus(): View? =
+        if (trialContinue.visibility == View.VISIBLE) trialContinue else firstOfferFocus()
 
     private fun firstOfferFocus(): View? = when {
         offerActions.visibility == View.VISIBLE -> optionYearly
@@ -487,7 +537,12 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
                     offer.trials.isNotEmpty() -> getString(R.string.offer_headline_trial)
                     else -> getString(R.string.offer_headline)
                 }
-                offerBody.setText(R.string.offer_renewal)
+                offerBody.setText(
+                    when (offerBodyFor(LicenseGate.subscribed(), LicenseGate.trialUsed)) {
+                        OfferBody.TRIAL_LEFT -> R.string.offer_renewal_trial_left
+                        OfferBody.RENEWAL -> R.string.offer_renewal
+                    },
+                )
                 optionYearlyPrice.text = termLine(Skus.YEARLY, offer)
                 optionMonthlyPrice.text = termLine(Skus.MONTHLY, offer)
                 val yearly = offer.prices[Skus.YEARLY]
@@ -529,7 +584,7 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
             // but an offer that stays an offer keeps the focus where the user put it
             val keepFocus = showsOffer && shownAccess?.showsOffer() == true
             shownAccess = access
-            if (!keepFocus && licensesPanel.visibility != View.VISIBLE) firstOfferFocus()?.requestFocus()
+            if (!keepFocus && licensesPanel.visibility != View.VISIBLE) lockedFirstFocus()?.requestFocus()
         }
     }
 

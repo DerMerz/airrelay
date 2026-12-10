@@ -115,6 +115,11 @@ class GuardsExistTest {
             assertTrue("timeUp lost $call", timeUp.contains(call))
         }
         assertTrue(svc.contains("trial.load()"))
+        // Befund 3: the button on the lock screen reaches the session
+        assertTrue(svc.contains("fun continueFreeTrial() = trial.continueFree()"))
+        val main = File(moduleDir, "src/main/java/de/merzkevin/airrelay/MainActivity.kt").readText()
+        assertTrue(main.contains("trialContinue.setOnClickListener { continueFreeTrial() }"))
+        assertTrue(main.contains("service?.continueFreeTrial()"))
         assertTrue(svc.contains("main.removeCallbacksAndMessages(trialToken)"))
     }
 
@@ -263,10 +268,17 @@ class GuardsExistTest {
                 "rating dialog", "trial_counter"),
             "core/FreeTrialSessionTest.kt" to listOf("threeFreeTransfersThenTheFourthIsRefused",
                 "aFreeTransferWarnsAfterFourteenMinutesAndEndsAfterFifteen", "aSenderThatComesBackAtOnceStartsANewCountedTransfer",
-                "aSubscriptionConfirmedDuringAFreeTransferGivesItBack"),
+                "aSubscriptionConfirmedDuringAFreeTransferGivesItBack",
+                "anIPhoneThatReconnectsByItselfAfterATimeUpUsesNoFreeTransfer", "theButtonOnTheTvStartsTheNextFreeTransferAtOnce",
+                "reconnectHeldMatchesTheTableForEveryCombination"),
             "core/LicenseGateTest.kt" to listOf("gateOverTheFullCrossProduct", "lockLineOverTheFullCrossProduct"),
             "ui/TrialAndRatingScreenTest.kt" to listOf("theRatingDialogComesAfterATransferEndsOnTheFifthDay",
-                "theRemoteReachesEveryButtonOfTheRatingDialog"),
+                "theRemoteReachesEveryButtonOfTheRatingDialog",
+                // Befund 1 bis 3 (Prüfer 10.12.)
+                "theOfferSaysMirroringIsFreeWhileFreeTransfersAreLeft", "afterFifteenMinutesTheButtonForTheNextFreeTransferHasTheFocus",
+                "theButtonIsThereOnlyAfterATimeUpWithFreeTransfersLeft", "theRatingDialogNamesTheStoreOfThisBuild"),
+            "core/OfferTextTest.kt" to listOf("theOfferSentenceFollowsTheFreeTransfersLeft"),
+            "res/StoreNameTest.kt" to listOf("everyTextNamesTheStoreOfItsBuild", "theCheckCatchesAWrongStore"),
         )
         for ((path, wanted) in names) {
             val f = File(moduleDir, "src/test/java/de/merzkevin/airrelay/$path")

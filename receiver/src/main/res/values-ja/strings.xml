@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">無料でお試し</string>
     <string name="offer_headline">画面ミラーリングをアンロック</string>
     <string name="offer_renewal">ミラーリングにはサブスクリプションが必要です。自動更新され、Amazonアカウントでいつでも解約できます。</string>
+    <string name="offer_renewal_trial_left">今すぐ無料でミラーリングでき、登録は後からでも大丈夫です。\n自動更新され、Amazonアカウントでいつでも解約できます。</string>
     <string name="term_yearly">年額</string>
     <string name="term_monthly">月額</string>
     <string name="price_trial_days_yearly">%1$d日間無料、その後%2$s/年</string>

@@ -183,6 +183,9 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
         server.post { restartServer("retry") }
     }
 
+    /** "Continue for free" on the lock screen after a time-up (FreeTrialSession.continueFree). */
+    fun continueFreeTrial() = trial.continueFree()
+
     /** Back pressed twice during mirroring. */
     fun stopMirroring() {
         Log.i(TAG, "stop requested on the TV")

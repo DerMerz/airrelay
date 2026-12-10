@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Prova gratis</string>
     <string name="offer_headline">Lås upp skärmdubblering</string>
     <string name="offer_renewal">Dubblering kräver en prenumeration. Förnyas automatiskt, kan sägas upp när som helst i ditt Amazon-konto.</string>
+    <string name="offer_renewal_trial_left">Du kan dubblera gratis nu och prenumerera senare. Förnyas automatiskt, kan sägas upp när som helst i ditt Amazon-konto.</string>
     <string name="term_yearly">Årsvis</string>
     <string name="term_monthly">Månadsvis</string>
     <string name="price_trial_days_yearly">%1$d dagar gratis, sedan %2$s/år</string>

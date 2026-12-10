@@ -113,6 +113,7 @@ class FreeTrialSessionTest {
         assertEquals(1, timeUps)
     }
 
+    /** After a time-up the next free transfer starts on the button on the TV (Befund 3), and it clears the reason. */
     @Test
     fun theNextFreeTransferClearsTheLockReason() {
         val t = session(FreeTrialTest.MemoryStore())
@@ -120,10 +121,188 @@ class FreeTrialSessionTest {
         advance(15 * min + FreeTrialRules.TICK_MS)
         assertEquals(TrialDecision.TIME_UP, LicenseGate.trialLock)
         t.onLastSenderGone()
+        t.continueFree()
+        assertEquals(null, LicenseGate.trialLock)
         t.onSenderAsks()
         assertTrue(LicenseGate.admitsSender())
         assertEquals(null, LicenseGate.trialLock)
         assertEquals(2, LicenseGate.trialUsed)
+    }
+
+    // ---- Befund 3 (Prüfer 10.12.): the iPhone reconnects by itself after a time-up ----
+
+    private fun timedOut(disk: FreeTrialTest.MemoryStore): FreeTrialSession {
+        val t = session(disk)
+        t.onSenderAsks()
+        advance(15 * min + FreeTrialRules.TICK_MS)
+        assertEquals(1, timeUps)
+        assertEquals(TrialDecision.TIME_UP, LicenseGate.trialLock)
+        assertTrue(due.isEmpty())
+        return t
+    }
+
+    @Test
+    fun anIPhoneThatReconnectsByItselfAfterATimeUpUsesNoFreeTransfer() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = timedOut(disk)
+        val changedBefore = changed
+        // the iPhone asks again and again, a few seconds apart, for more than three minutes
+        for (k in 1..20) {
+            advance(10_000)
+            t.onSenderAsks()
+            assertFalse("request $k is held", LicenseGate.admitsSender())
+            assertEquals("request $k counts nothing", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+            assertEquals(1, LicenseGate.trialUsed)
+            assertEquals("the lock screen keeps its line", TrialDecision.TIME_UP, LicenseGate.trialLock)
+            assertEquals(-1L, LicenseGate.freeSinceMs)
+        }
+        assertTrue("no timer for a held request", due.isEmpty())
+        assertEquals("a held request changes nothing on screen by itself", changedBefore, changed)
+        // every held request starts the quiet time again
+        advance(FreeTrialRules.RECONNECT_QUIET_MS - 1)
+        t.onSenderAsks()
+        assertFalse("still held: the last request was less than the quiet time ago", LicenseGate.admitsSender())
+        assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        // a real pause: the viewer comes back later and starts the next one from the iPhone
+        advance(FreeTrialRules.RECONNECT_QUIET_MS)
+        t.onSenderAsks()
+        assertTrue(LicenseGate.admitsSender())
+        assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        assertEquals(null, LicenseGate.trialLock)
+    }
+
+    @Test
+    fun theQuietTimeCountsFromTheEndOfTheFifteenMinutes() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = timedOut(disk)
+        advance(FreeTrialRules.RECONNECT_QUIET_MS - FreeTrialRules.TICK_MS - 1)
+        t.onSenderAsks()
+        assertFalse("just inside the quiet time: held", LicenseGate.admitsSender())
+        noSubscription()
+        timeUps = 0
+        val disk2 = FreeTrialTest.MemoryStore()
+        val t2 = timedOut(disk2)
+        advance(FreeTrialRules.RECONNECT_QUIET_MS)
+        t2.onSenderAsks()
+        assertTrue("the quiet time is over: the next free transfer starts", LicenseGate.admitsSender())
+        assertEquals(2, disk2.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    @Test
+    fun theButtonOnTheTvStartsTheNextFreeTransferAtOnce() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = timedOut(disk)
+        advance(10_000)
+        t.onSenderAsks()
+        assertFalse(LicenseGate.admitsSender())
+        val changedBefore = changed
+        t.continueFree()
+        assertEquals("the screen hears of it", changedBefore + 1, changed)
+        assertEquals("the reason goes", null, LicenseGate.trialLock)
+        assertEquals("nothing counted by the button itself", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        advance(3_000)
+        t.onSenderAsks()
+        assertTrue("the iPhone's next request starts it", LicenseGate.admitsSender())
+        assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        assertEquals(now, LicenseGate.freeSinceMs)
+        // and it is limited and held again like the first
+        advance(15 * min + FreeTrialRules.TICK_MS)
+        assertEquals(2, timeUps)
+        advance(10_000)
+        t.onSenderAsks()
+        assertFalse(LicenseGate.admitsSender())
+        assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    @Test
+    fun theButtonDoesNothingWithoutATimeUp() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = session(disk)
+        t.continueFree()
+        assertEquals("fresh: nothing", 0, changed)
+        t.onSenderAsks()
+        val c1 = changed
+        t.continueFree()
+        assertEquals("while a transfer runs: nothing", c1, changed)
+        assertTrue(LicenseGate.admitsSender())
+        advance(3 * min)
+        t.onLastSenderGone()
+        val c2 = changed
+        t.continueFree()
+        assertEquals("after a normal end: nothing", c2, changed)
+        // all used: the button cannot bring a free transfer back
+        noSubscription()
+        val used = FreeTrialTest.MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = FreeTrialRules.FREE_TRANSFERS }
+        val t3 = session(used)
+        t3.onSenderAsks()
+        assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
+        val c3 = changed
+        t3.continueFree()
+        assertEquals(c3, changed)
+        assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
+        t3.onSenderAsks()
+        assertFalse(LicenseGate.admitsSender())
+        assertEquals(FreeTrialRules.FREE_TRANSFERS, used.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    @Test
+    fun aSubscriberIsNeverHeld() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = timedOut(disk)
+        LicenseGate.access = Access.UNLOCKED
+        advance(10_000)
+        t.onSenderAsks()
+        assertTrue("bought on the lock screen: the iPhone gets in at once", LicenseGate.admitsSender())
+        assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    /** After the third free transfer ran out the reconnect is refused as before ("all used"). */
+    @Test
+    fun afterTheLastFreeTransferRanOutTheReconnectIsRefusedAsBefore() {
+        val disk = FreeTrialTest.MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = 2 }
+        val t = session(disk)
+        t.onSenderAsks()
+        assertEquals(3, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        advance(15 * min + FreeTrialRules.TICK_MS)
+        assertEquals(TrialDecision.TIME_UP, LicenseGate.trialLock)
+        advance(10_000)
+        t.onSenderAsks()
+        assertFalse(LicenseGate.admitsSender())
+        assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
+        assertEquals(3, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    /** The hold lives in memory only (nothing stored, older builds see nothing): a new process starts clean. */
+    @Test
+    fun theHoldIsNotStored() {
+        val disk = FreeTrialTest.MemoryStore()
+        timedOut(disk)
+        val keys = disk.ints.keys.toSet()
+        assertEquals("only the counter is on disk", setOf(UsagePrefs.KEY_TRIAL_USED), keys)
+        assertTrue("nothing else is written", disk.longs.isEmpty() && disk.booleans.isEmpty())
+        noSubscription()
+        val t = session(disk)
+        advance(10_000)
+        t.onSenderAsks()
+        assertTrue(LicenseGate.admitsSender())
+        assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    /** [reconnectHeld] over every decision and quiet time, against a table written by hand. */
+    @Test
+    fun reconnectHeldMatchesTheTableForEveryCombination() {
+        val q = FreeTrialRules.RECONNECT_QUIET_MS
+        val quiet = listOf<Long?>(null, -1L, 0L, 1L, q - 1, q, q + 1, 24L * 60 * min)
+        // only START_FREE is ever held, and only for 0 <= quiet < q
+        val heldQuiet = setOf<Long?>(0L, 1L, q - 1)
+        var cases = 0
+        for (d in TrialDecision.values()) for (ms in quiet) {
+            val expected = d == TrialDecision.START_FREE && ms in heldQuiet
+            assertEquals("$d quiet=$ms", expected, reconnectHeld(d, ms))
+            cases++
+        }
+        assertEquals(6 * 8, cases)
+        assertEquals(5L * 60 * 1000, q)
     }
 
     @Test

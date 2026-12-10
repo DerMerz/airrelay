@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="rating_title">Gillar du %1$s?</string>
-    <string name="rating_body">Ett kort betyg i appbutiken hjälper mycket. Tack!</string>
+    <string name="rating_body">Ett kort betyg i Amazon Appstore hjälper mycket. Tack!</string>
     <string name="rating_yes">Betygsätt nu</string>
     <string name="rating_later">Senare</string>
     <string name="rating_no">Nej tack</string>

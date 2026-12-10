@@ -17,6 +17,15 @@ object FreeTrialRules {
     const val WARN_BEFORE_END_MS = 60L * 1000
     /** How often a running free transfer is looked at. */
     const val TICK_MS = 5_000L
+    /**
+     * After the 15 minutes ran out, a sender that asks again within this time is held at the lock
+     * screen instead of starting the next free transfer (Prüfer 10.12., Befund 3): the iPhone
+     * reconnects by itself after the receiver ended the transfer, and that must not use up a free
+     * transfer nobody asked for. Every held request starts the time again, so only a real pause
+     * (the viewer stopped and comes back later) or the button on the TV ([FreeTrialSession.continueFree])
+     * starts the next one. Kept in memory only: nothing stored, older builds are not affected.
+     */
+    const val RECONNECT_QUIET_MS = 5L * 60 * 1000
 }
 
 enum class TrialDecision {
@@ -54,6 +63,15 @@ fun trialDecision(subscribed: Boolean, used: Int, runningMs: Long?): TrialDecisi
         else -> TrialDecision.FREE_RUNNING
     }
 }
+
+/**
+ * Whether a sender that asks is held back (Befund 3). Pure. [decision] is what [trialDecision]
+ * said for the asking sender, [quietMs] how long ago the last free transfer ran out of time or the
+ * last held request came, null if no such end is pending. Only a due free start is ever held: a
+ * subscriber, a running transfer and "all used" are decided as before.
+ */
+fun reconnectHeld(decision: TrialDecision, quietMs: Long?): Boolean =
+    decision == TrialDecision.START_FREE && quietMs != null && quietMs >= 0 && quietMs < FreeTrialRules.RECONNECT_QUIET_MS
 
 /** Free transfers still to come, for the counter on screen (0..3). */
 fun freeTransfersLeft(used: Int): Int = (FreeTrialRules.FREE_TRANSFERS - used).coerceIn(0, FreeTrialRules.FREE_TRANSFERS)
@@ -159,6 +177,8 @@ class FreeTrialSession(
 
     private val lock = Any()
     private var generation = 0
+    /** Clock of the last time-up or held request, -1 if none: see [FreeTrialRules.RECONNECT_QUIET_MS]. */
+    private var heldSinceMs = -1L
 
     /** At start: the stored counter opens the gate for the free transfers left. */
     fun load() {
@@ -168,16 +188,25 @@ class FreeTrialSession(
     /**
      * A sender's first SETUP, before the gate is asked ([LicenseGate.admitsSender]). Starts and
      * counts a free transfer if one is due; a transfer that runs already goes on uncounted
-     * (a second connection of the same iPhone, e.g. mirroring to video).
+     * (a second connection of the same iPhone, e.g. mirroring to video). Shortly after a
+     * time-up the request is held instead ([reconnectHeld]): nothing is counted, the gate stays
+     * closed, and the lock screen keeps its "15 minutes are over" line.
      */
     fun onSenderAsks() {
         val started: Int
         synchronized(lock) {
-            when (LicenseGate.trial(clock())) {
+            val now = clock()
+            val d = LicenseGate.trial(now)
+            if (reconnectHeld(d, if (heldSinceMs >= 0) now - heldSinceMs else null)) {
+                heldSinceMs = now
+                return
+            }
+            when (d) {
                 TrialDecision.START_FREE -> {
                     if (!counter.countOne()) {
                         return
                     }
+                    heldSinceMs = -1
                     LicenseGate.trialUsed = counter.used
                     LicenseGate.trialLock = null
                     LicenseGate.freeSinceMs = clock()
@@ -207,6 +236,24 @@ class FreeTrialSession(
         if (end(null, null, stillGone)) {
             actions.changed()
         }
+    }
+
+    /**
+     * The viewer asked for the next free transfer on the TV (the button under the time-up line):
+     * the hold ends at once and the lock reason goes, so the sender's next request starts and
+     * counts a free transfer. Does nothing when no time-up is pending.
+     */
+    fun continueFree() {
+        synchronized(lock) {
+            if (heldSinceMs < 0 && LicenseGate.trialLock != TrialDecision.TIME_UP) {
+                return
+            }
+            heldSinceMs = -1
+            if (LicenseGate.trialLock == TrialDecision.TIME_UP) {
+                LicenseGate.trialLock = null
+            }
+        }
+        actions.changed()
     }
 
     /** Timer: looks at the free transfer number [gen]. */
@@ -243,6 +290,9 @@ class FreeTrialSession(
             LicenseGate.freeSinceMs = -1
             if (reason != null) {
                 LicenseGate.trialLock = reason
+            }
+            if (reason == TrialDecision.TIME_UP) {
+                heldSinceMs = clock()
             }
             if (LicenseGate.subscribed() && counter.refundOne()) {
                 LicenseGate.trialUsed = counter.used

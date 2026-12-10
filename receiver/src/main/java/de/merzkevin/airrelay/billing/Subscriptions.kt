@@ -168,6 +168,14 @@ object Subscriptions : StoreClient.Listener {
         }
     }
 
+    /** The viewer answered the refusal on the TV (the next free transfer was asked for): the
+     *  "an iPhone was turned away" line is old news, a purchase message stays. */
+    fun onRefusalAnswered() {
+        if (!attempt) return
+        attempt = false
+        publish()
+    }
+
     /** The TV no longer shows the app: the "an iPhone was turned away" line is old news. */
     fun onAppHidden() {
         if (!attempt && offer.message == OfferMessage.NONE) return

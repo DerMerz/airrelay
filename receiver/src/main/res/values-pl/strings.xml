@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Wypróbuj za darmo</string>
     <string name="offer_headline">Odblokuj powielanie ekranu</string>
     <string name="offer_renewal">Powielanie wymaga subskrypcji. Odnawia się automatycznie, anulujesz ją w każdej chwili na koncie Amazon.</string>
+    <string name="offer_renewal_trial_left">Już teraz powielasz za darmo, a subskrypcję możesz wykupić później. Odnawia się automatycznie, anulujesz ją w każdej chwili na koncie Amazon.</string>
     <string name="term_yearly">Rocznie</string>
     <string name="term_monthly">Miesięcznie</string>
     <string name="price_trial_days_yearly">%1$d dni za darmo, potem %2$s/rok</string>

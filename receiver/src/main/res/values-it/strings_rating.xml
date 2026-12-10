@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="rating_title">Ti piace %1$s?</string>
-    <string name="rating_body">Una breve recensione nell’app store aiuta molto. Grazie!</string>
+    <string name="rating_body">Una breve recensione su Amazon Appstore aiuta molto. Grazie!</string>
     <string name="rating_yes">Valuta ora</string>
     <string name="rating_later">Più tardi</string>
     <string name="rating_no">No, grazie</string>

@@ -5,6 +5,7 @@
     <string name="start_failed_body">起動中にエラーが発生しました。もう一度お試しください。解決しない場合は、テレビを再起動してください。</string>
     <string name="licenses_intro">このアプリはフリーソフトウェアです。GNU General Public License バージョン3の条件に従って再配布および改変できます。本アプリは一切の保証なしで提供されます。\n\nソースコード: %1$s\n\n含まれるソフトウェア:\n• android-airplay-server（jqssun作、GPL-3.0）、本アプリの基盤\n• UxPlay（GPL-3.0）、RPiPlayとShairPlay（LGPL-2.1以降）およびplayfair（GPL）の一部を含む\n• libplist（LGPL-2.1以降）\n• llhttp（MIT）\n• OpenSSL（Apache-2.0）\n• FFmpeg、ALACデコーダーのみ（LGPL-2.1以降）\n• Oboe（Apache-2.0）\n• AndroidX Media3（ExoPlayer）、AndroidX、Guava、Kotlin標準ライブラリ（Apache-2.0）、Checker Frameworkのアノテーション（MIT）\n• Google Play Billing Library（Android Software Development Kit License）\n\niPhoneおよびiPadはApple Inc.の商標です。Google PlayはGoogle LLCの商標です。本アプリはAppleおよびGoogleとは関係ありません。\n\n以下にGNU General Public License バージョン3の全文（英語）を掲載します。</string>
     <string name="offer_renewal">ミラーリングにはサブスクリプションが必要です。自動更新、Google Playでいつでも解約可能。</string>
+    <string name="offer_renewal_trial_left">今すぐ無料でミラーリングでき、登録は後からでも大丈夫です。\n自動更新、Google Playでいつでも解約可能。</string>
     <string name="price_unknown">Google Playの表示価格</string>
     <string name="checking_headline">Google Playでサブスクリプションを確認中…</string>
     <string name="unreachable_headline">Google Playに接続できません</string>
@@ -14,4 +15,5 @@
     <string name="msg_amazon_unreachable">現在Google Playに接続できません。インターネット接続を確認して、もう一度お試しください。</string>
     <string name="msg_nothing_to_restore">Googleアカウントに有効なサブスクリプションがありません。</string>
     <string name="subscription_info">サブスクリプションの管理・解約は、Google Playアプリの プロフィール &gt; お支払いと定期購入 &gt; 定期購入、またはplay.google.comで行えます。解約しても、支払い済みの期間が終わるまでご利用いただけます。</string>
+    <string name="rating_body">Google Playで評価していただけると\n助かります。ありがとうございます！</string>
 </resources>

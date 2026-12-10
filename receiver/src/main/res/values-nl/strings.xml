@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Gratis proberen</string>
     <string name="offer_headline">Schermspiegeling ontgrendelen</string>
     <string name="offer_renewal">Spiegelen vereist een abonnement. Wordt automatisch verlengd, altijd opzegbaar in je Amazon-account.</string>
+    <string name="offer_renewal_trial_left">Je kunt nu gratis spiegelen en later een abonnement nemen. Wordt automatisch verlengd, altijd opzegbaar in je Amazon-account.</string>
     <string name="term_yearly">Jaarlijks</string>
     <string name="term_monthly">Maandelijks</string>
     <string name="price_trial_days_yearly">%1$d dagen gratis, daarna %2$s/jaar</string>

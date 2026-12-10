@@ -49,4 +49,15 @@ class OfferTextTest {
         assertEquals(14, offerHeadlineTrialDays(mapOf(Skus.MONTHLY to "BiWeekly")))
         assertNull(offerHeadlineTrialDays(mapOf(Skus.YEARLY to "unklar")))
     }
+
+    /** Befund 1 (Prüfer 10.12.): "needs a subscription" only once no free transfer is left. */
+    @Test fun theOfferSentenceFollowsTheFreeTransfersLeft() {
+        val table = mapOf(
+            (false to 0) to OfferBody.TRIAL_LEFT, (false to 1) to OfferBody.TRIAL_LEFT, (false to 2) to OfferBody.TRIAL_LEFT,
+            (false to 3) to OfferBody.RENEWAL, (false to 4) to OfferBody.RENEWAL, (false to -1) to OfferBody.TRIAL_LEFT,
+            (true to 0) to OfferBody.RENEWAL, (true to 2) to OfferBody.RENEWAL, (true to 3) to OfferBody.RENEWAL,
+        )
+        for ((k, v) in table) assertEquals("subscribed=${k.first} used=${k.second}", v, offerBodyFor(k.first, k.second))
+        assertEquals(9, table.size)
+    }
 }

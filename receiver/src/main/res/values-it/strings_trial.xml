@@ -8,4 +8,5 @@
     <string name="trial_warning">La trasmissione gratuita termina tra 1 minuto.</string>
     <string name="trial_time_up">La trasmissione gratuita è terminata dopo 15 minuti.</string>
     <string name="trial_used_up">Hai usato tutte le trasmissioni gratuite.</string>
+    <string name="trial_continue">Continua gratis</string>
 </resources>

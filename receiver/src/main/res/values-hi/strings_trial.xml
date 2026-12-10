@@ -7,4 +7,5 @@
     <string name="trial_warning">मुफ़्त ट्रांसफ़र 1 मिनट में खत्म होगा।</string>
     <string name="trial_time_up">मुफ़्त ट्रांसफ़र 15 मिनट बाद खत्म हो गया।</string>
     <string name="trial_used_up">आपने सभी मुफ़्त ट्रांसफ़र इस्तेमाल कर लिए हैं।</string>
+    <string name="trial_continue">मुफ़्त में जारी रखें</string>
 </resources>

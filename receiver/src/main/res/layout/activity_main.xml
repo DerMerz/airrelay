@@ -159,21 +159,43 @@
                 android:textSize="18sp"
                 tools:text="Bereit zum Spiegeln" />
 
-            <!-- free transfers left without a subscription (T-AIRRELAY-GRATISPROBE) -->
-            <TextView
-                android:id="@+id/trial_counter"
+            <!-- free transfers left without a subscription (T-AIRRELAY-GRATISPROBE), and after a
+                 time-up the button that starts the next one (Prüfer 10.12., Befund 3) -->
+            <LinearLayout
+                android:id="@+id/trial_row"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:background="@drawable/pill"
-                android:paddingStart="16dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="6dp"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp"
-                android:visibility="gone"
-                tools:text="Noch 2 Gratis-Übertragungen" />
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/trial_counter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/pill"
+                    android:paddingStart="16dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="6dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:visibility="gone"
+                    tools:text="Noch 2 Gratis-Übertragungen" />
+
+                <TextView
+                    android:id="@+id/trial_continue"
+                    style="@style/TvButton"
+                    android:layout_marginStart="12dp"
+                    android:paddingStart="20dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="8dp"
+                    android:text="@string/trial_continue"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/title_text"

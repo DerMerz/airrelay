@@ -5,6 +5,7 @@
     <string name="start_failed_body">Si è verificato un errore all’avvio. Riprova. Se non basta, riavvia la TV.</string>
     <string name="licenses_intro">Questa app è software libero. Puoi ridistribuirla e modificarla secondo i termini della GNU General Public License, versione 3. È fornita senza alcuna garanzia.\n\nCodice sorgente: %1$s\n\nSoftware incluso:\n• android-airplay-server di jqssun (GPL-3.0), base di questa app\n• UxPlay (GPL-3.0), con parti di RPiPlay e ShairPlay (LGPL-2.1 o successiva) e playfair (GPL)\n• libplist (LGPL-2.1 o successiva)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, solo il decoder ALAC (LGPL-2.1 o successiva)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava e la libreria standard di Kotlin (Apache-2.0), annotazioni di Checker Framework (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone e iPad sono marchi di Apple Inc. Google Play è un marchio di Google LLC. Questa app non è affiliata ad Apple né a Google.\n\nSegue il testo completo della GNU General Public License, versione 3 (in inglese).</string>
     <string name="offer_renewal">Per duplicare devi abbonarti. Rinnovo automatico, disdici quando vuoi su Google Play.</string>
+    <string name="offer_renewal_trial_left">Puoi già duplicare gratis e abbonarti più tardi. Rinnovo automatico, disdici quando vuoi su Google Play.</string>
     <string name="price_unknown">Prezzo indicato da Google Play</string>
     <string name="checking_headline">Verifica dell’abbonamento con Google Play…</string>
     <string name="unreachable_headline">Google Play non è raggiungibile</string>
@@ -14,4 +15,5 @@
     <string name="msg_amazon_unreachable">Al momento Google Play non è raggiungibile. Controlla la connessione Internet e riprova.</string>
     <string name="msg_nothing_to_restore">Nessun abbonamento attivo per questo account Google.</string>
     <string name="subscription_info">Abbonamento: gestiscilo o disdicilo nell’app Google Play in Profilo &gt; Pagamenti e abbonamenti &gt; Abbonamenti, oppure su play.google.com. Se disdici, l’abbonamento resta attivo fino alla fine del periodo pagato.</string>
+    <string name="rating_body">Una breve recensione su Google Play aiuta molto. Grazie!</string>
 </resources>

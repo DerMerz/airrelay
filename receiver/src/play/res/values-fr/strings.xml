@@ -5,6 +5,7 @@
     <string name="start_failed_body">Une erreur s’est produite au démarrage. Réessayez. Si cela ne suffit pas, redémarrez le téléviseur.</string>
     <string name="licenses_intro">Cette app est un logiciel libre. Vous pouvez la redistribuer et la modifier selon les termes de la GNU General Public License, version 3. Elle est fournie sans aucune garantie.\n\nCode source&#160;: %1$s\n\nLogiciels inclus&#160;:\n• android-airplay-server de jqssun (GPL-3.0), base de cette app\n• UxPlay (GPL-3.0), avec des parties de RPiPlay et ShairPlay (LGPL-2.1 ou ultérieure) et playfair (GPL)\n• libplist (LGPL-2.1 ou ultérieure)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, uniquement le décodeur ALAC (LGPL-2.1 ou ultérieure)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava et la bibliothèque standard Kotlin (Apache-2.0), annotations Checker Framework (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone et iPad sont des marques d’Apple Inc. Google Play est une marque de Google LLC. Cette app n’est pas affiliée à Apple ni à Google.\n\nLe texte intégral de la GNU General Public License, version 3 (en anglais), suit.</string>
     <string name="offer_renewal">Recopie sur abonnement, renouvelé tacitement et résiliable à tout moment sur Google Play.</string>
+    <string name="offer_renewal_trial_left">Vous pouvez recopier gratuitement dès maintenant et vous abonner plus tard. Abonnement renouvelé tacitement et résiliable à tout moment sur Google Play.</string>
     <string name="price_unknown">Prix indiqué par Google Play</string>
     <string name="checking_headline">Vérification de l’abonnement sur Google Play…</string>
     <string name="unreachable_headline">Google Play est injoignable</string>
@@ -14,4 +15,5 @@
     <string name="msg_amazon_unreachable">Google Play est injoignable pour le moment. Vérifiez la connexion Internet et réessayez.</string>
     <string name="msg_nothing_to_restore">Aucun abonnement actif trouvé pour ce compte Google.</string>
     <string name="subscription_info">Abonnement&#160;: gérez-le ou résiliez-le dans l’app Google Play sous Profil &gt; Paiements et abonnements &gt; Abonnements, ou sur play.google.com. En cas de résiliation, l’abonnement court jusqu’à la fin de la période payée.</string>
+    <string name="rating_body">Une petite note sur Google Play aide beaucoup. Merci&#160;!</string>
 </resources>

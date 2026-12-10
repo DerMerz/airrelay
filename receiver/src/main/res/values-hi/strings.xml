@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">मुफ़्त आज़माएँ</string>
     <string name="offer_headline">स्क्रीन मिररिंग अनलॉक करें</string>
     <string name="offer_renewal">मिररिंग के लिए सब्सक्रिप्शन ज़रूरी है। यह अपने-आप रिन्यू होता है, Amazon खाते में कभी भी रद्द करें।</string>
+    <string name="offer_renewal_trial_left">आप अभी मुफ़्त में मिररिंग कर सकते हैं और बाद में सब्सक्राइब कर सकते हैं। यह अपने-आप रिन्यू होता है, Amazon खाते में कभी भी रद्द करें।</string>
     <string name="term_yearly">सालाना</string>
     <string name="term_monthly">मासिक</string>
     <string name="price_trial_days_yearly">%1$d दिन मुफ़्त, फिर %2$s/साल</string>

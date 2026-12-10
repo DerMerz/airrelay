@@ -5,6 +5,7 @@
     <string name="start_failed_body">Ocorreu um erro ao iniciar. Tenta novamente. Se não resultar, reinicia a TV.</string>
     <string name="licenses_intro">Esta app é software livre. Podes redistribuí-la e modificá-la nos termos da GNU General Public License, versão 3. É fornecida sem qualquer garantia.\n\nCódigo-fonte: %1$s\n\nSoftware incluído:\n• android-airplay-server de jqssun (GPL-3.0), a base desta app\n• UxPlay (GPL-3.0), com partes de RPiPlay e ShairPlay (LGPL-2.1 ou posterior) e playfair (GPL)\n• libplist (LGPL-2.1 ou posterior)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, apenas o descodificador ALAC (LGPL-2.1 ou posterior)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava e a biblioteca padrão do Kotlin (Apache-2.0), anotações do Checker Framework (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone e iPad são marcas comerciais da Apple Inc. Google Play é uma marca comercial da Google LLC. Esta app não tem qualquer ligação à Apple nem à Google.\n\nSegue-se o texto completo da GNU General Public License, versão 3 (em inglês).</string>
     <string name="offer_renewal">Duplicar requer subscrição. Renovação automática; cancela quando quiseres no Google Play.</string>
+    <string name="offer_renewal_trial_left">Já podes duplicar grátis e subscrever mais tarde. Renovação automática; cancela quando quiseres no Google Play.</string>
     <string name="price_unknown">Preço indicado pelo Google Play</string>
     <string name="checking_headline">A verificar a subscrição no Google Play…</string>
     <string name="unreachable_headline">Não é possível contactar o Google Play</string>
@@ -14,4 +15,5 @@
     <string name="msg_amazon_unreachable">Não é possível contactar o Google Play neste momento. Verifica a ligação à internet e tenta novamente.</string>
     <string name="msg_nothing_to_restore">Nenhuma subscrição ativa nesta Conta Google.</string>
     <string name="subscription_info">Subscrição: gere-a ou cancela-a na app Google Play em Perfil &gt; Pagamentos e subscrições &gt; Subscrições, ou em play.google.com. Se cancelares, a subscrição mantém-se até ao fim do período pago.</string>
+    <string name="rating_body">Uma avaliação no Google Play ajuda muito. Obrigado!</string>
 </resources>

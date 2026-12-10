@@ -2,7 +2,7 @@
 <!-- T-AIRRELAY-BEWERTUNG: rating request for subscribers -->
 <resources>
     <string name="rating_title">Do you like %1$s?</string>
-    <string name="rating_body">A short rating in the app store helps a lot. Thank you!</string>
+    <string name="rating_body">A short rating in the Amazon Appstore helps a lot. Thank you!</string>
     <string name="rating_yes">Rate now</string>
     <string name="rating_later">Later</string>
     <string name="rating_no">No thanks</string>

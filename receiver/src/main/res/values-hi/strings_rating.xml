@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="rating_title">%1$s पसंद आया?</string>
-    <string name="rating_body">ऐप स्टोर में एक छोटी-सी रेटिंग से बहुत मदद मिलती है। धन्यवाद!</string>
+    <string name="rating_body">Amazon Appstore में एक छोटी-सी रेटिंग से बहुत मदद मिलती है। धन्यवाद!</string>
     <string name="rating_yes">अभी रेट करें</string>
     <string name="rating_later">बाद में</string>
     <string name="rating_no">नहीं, धन्यवाद</string>

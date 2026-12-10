@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Provalo gratis</string>
     <string name="offer_headline">Sblocca la duplicazione dello schermo</string>
     <string name="offer_renewal">Per duplicare serve un abbonamento. Rinnovo automatico, disdici quando vuoi dal tuo account Amazon.</string>
+    <string name="offer_renewal_trial_left">Puoi già duplicare gratis e abbonarti più tardi. Rinnovo automatico, disdici quando vuoi dal tuo account Amazon.</string>
     <string name="term_yearly">Annuale</string>
     <string name="term_monthly">Mensile</string>
     <string name="price_trial_days_yearly">%1$d giorni gratis, poi %2$s/anno</string>

@@ -7,4 +7,5 @@
     <string name="trial_warning">De gratis sessie eindigt over 1 minuut.</string>
     <string name="trial_time_up">De gratis sessie is na 15 minuten beëindigd.</string>
     <string name="trial_used_up">Je hebt alle gratis sessies gebruikt.</string>
+    <string name="trial_continue">Gratis doorgaan</string>
 </resources>

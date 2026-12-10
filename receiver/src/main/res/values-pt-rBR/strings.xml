@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Teste grátis</string>
     <string name="offer_headline">Desbloqueie o espelhamento de tela</string>
     <string name="offer_renewal">Espelhar requer assinatura. Renovação automática; cancele quando quiser na sua conta Amazon.</string>
+    <string name="offer_renewal_trial_left">Você já pode espelhar grátis e assinar depois. Renovação automática; cancele quando quiser na sua conta Amazon.</string>
     <string name="term_yearly">Anual</string>
     <string name="term_monthly">Mensal</string>
     <string name="price_trial_days_yearly">%1$d dias grátis, depois %2$s/ano</string>

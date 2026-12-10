@@ -52,3 +52,13 @@ fun trialDays(period: String?): Int? {
 /** Headline of the offer box: the trial of the preselected (yearly) term, if offered. */
 fun offerHeadlineTrialDays(trials: Map<String, String>): Int? =
     trialDays(trials[Skus.YEARLY]) ?: trialDays(trials[Skus.MONTHLY])
+
+/**
+ * The sentence under the offer headline (Prüfer 10.12., Befund 1). While free transfers are left
+ * it says that mirroring is free now and the subscription can come later; the renewal note stays,
+ * it belongs next to the purchase. Without free transfers it is the renewal sentence of 0.1.7.
+ */
+enum class OfferBody { TRIAL_LEFT, RENEWAL }
+
+fun offerBodyFor(subscribed: Boolean, trialUsed: Int): OfferBody =
+    if (!subscribed && freeTransfersLeft(trialUsed) > 0) OfferBody.TRIAL_LEFT else OfferBody.RENEWAL

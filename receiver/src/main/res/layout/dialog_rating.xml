@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rating question (T-AIRRELAY-BEWERTUNG, Prüfer 10.12. Befund 2): a card in the look of
+     the app, readable from the sofa, three buttons in one row for the D-pad. Measured in every
+     language at 1080p and 720p by ScreenFitTest. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rating_box"
+    android:layout_width="640dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/rating_box"
+    android:orientation="vertical"
+    android:paddingStart="44dp"
+    android:paddingTop="36dp"
+    android:paddingEnd="44dp"
+    android:paddingBottom="36dp">
+
+    <TextView
+        android:id="@+id/rating_title_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/text_primary"
+        android:textSize="32sp"
+        tools:text="Gefällt dir AirRelay?" />
+
+    <TextView
+        android:id="@+id/rating_body_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:lineSpacingExtra="3dp"
+        android:text="@string/rating_body"
+        android:textColor="@color/text_secondary"
+        android:textSize="20sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/rating_button_yes"
+            style="@style/TvButton"
+            android:text="@string/rating_yes" />
+
+        <TextView
+            android:id="@+id/rating_button_later"
+            style="@style/TvButton"
+            android:layout_marginStart="16dp"
+            android:text="@string/rating_later" />
+
+        <TextView
+            android:id="@+id/rating_button_no"
+            style="@style/TvButton"
+            android:layout_marginStart="16dp"
+            android:text="@string/rating_no" />
+    </LinearLayout>
+</LinearLayout>

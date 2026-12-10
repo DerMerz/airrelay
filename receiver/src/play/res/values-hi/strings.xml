@@ -5,6 +5,7 @@
     <string name="start_failed_body">शुरू करते समय कुछ गड़बड़ हो गई। फिर से कोशिश करें। इससे मदद न मिले, तो TV रीस्टार्ट करें।</string>
     <string name="licenses_intro">यह ऐप फ़्री सॉफ़्टवेयर है। आप इसे GNU General Public License, वर्शन 3 की शर्तों के तहत आगे बाँट और बदल सकते हैं। यह बिना किसी वारंटी के दिया जाता है।\n\nसोर्स कोड: %1$s\n\nशामिल सॉफ़्टवेयर:\n• android-airplay-server, jqssun द्वारा (GPL-3.0), इस ऐप का आधार\n• UxPlay (GPL-3.0), RPiPlay और ShairPlay (LGPL-2.1 या बाद का) तथा playfair (GPL) के हिस्सों के साथ\n• libplist (LGPL-2.1 या बाद का)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, केवल ALAC डिकोडर (LGPL-2.1 या बाद का)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava और Kotlin स्टैंडर्ड लाइब्रेरी (Apache-2.0), Checker Framework qualifiers (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone और iPad, Apple Inc. के ट्रेडमार्क हैं। Google Play, Google LLC का ट्रेडमार्क है। यह ऐप Apple या Google से जुड़ा नहीं है।\n\nआगे GNU General Public License, वर्शन 3 का पूरा टेक्स्ट (अंग्रेज़ी में) दिया गया है।</string>
     <string name="offer_renewal">मिररिंग के लिए सब्सक्रिप्शन ज़रूरी है। यह अपने-आप रिन्यू होता है, Google Play में कभी भी रद्द करें।</string>
+    <string name="offer_renewal_trial_left">आप अभी मुफ़्त में मिररिंग कर सकते हैं और बाद में सब्सक्राइब कर सकते हैं। यह अपने-आप रिन्यू होता है, Google Play में कभी भी रद्द करें।</string>
     <string name="price_unknown">Google Play पर दिखाई गई कीमत</string>
     <string name="checking_headline">Google Play से सब्सक्रिप्शन जाँचा जा रहा है …</string>
     <string name="unreachable_headline">Google Play से कनेक्ट नहीं हो पा रहा</string>
@@ -14,4 +15,5 @@
     <string name="msg_amazon_unreachable">अभी Google Play से कनेक्ट नहीं हो पा रहा। इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
     <string name="msg_nothing_to_restore">इस Google खाते के लिए कोई एक्टिव सब्सक्रिप्शन नहीं मिला।</string>
     <string name="subscription_info">सब्सक्रिप्शन: इसे Google Play ऐप में प्रोफ़ाइल &gt; पेमेंट और सदस्यताएं &gt; सदस्यताएं में या play.google.com पर मैनेज या रद्द करें। रद्द करने पर सब्सक्रिप्शन भुगतान की गई अवधि के अंत तक चलता रहेगा।</string>
+    <string name="rating_body">Google Play में एक छोटी-सी रेटिंग से बहुत मदद मिलती है। धन्यवाद!</string>
 </resources>

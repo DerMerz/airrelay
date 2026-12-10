@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Gratis testen</string>
     <string name="offer_headline">Bildschirmspiegelung freischalten</string>
     <string name="offer_renewal">Zum Spiegeln brauchst du ein Abo. Verlängert sich automatisch, jederzeit im Amazon-Konto kündbar.</string>
+    <string name="offer_renewal_trial_left">Du kannst jetzt gratis spiegeln und später abonnieren. Das Abo verlängert sich automatisch, jederzeit im Amazon-Konto kündbar.</string>
     <string name="term_yearly">Jährlich</string>
     <string name="term_monthly">Monatlich</string>
     <string name="price_trial_days_yearly">%1$d Tage gratis, dann %2$s/Jahr</string>

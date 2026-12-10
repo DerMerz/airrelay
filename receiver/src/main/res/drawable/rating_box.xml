@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the rating question (Prüfer 10.12., Befund 2): the app's own card, not a system alert -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="28dp" />
+    <gradient android:angle="270" android:startColor="@color/bg_top" android:endColor="@color/bg_bottom" />
+    <stroke android:width="1dp" android:color="@color/accent_dim" />
+</shape>

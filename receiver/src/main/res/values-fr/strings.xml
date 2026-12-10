@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Essai gratuit</string>
     <string name="offer_headline">Débloquer la recopie d’écran</string>
     <string name="offer_renewal">La recopie requiert un abonnement. Renouvellement automatique, résiliable à tout moment sur Amazon.</string>
+    <string name="offer_renewal_trial_left">Vous pouvez recopier gratuitement dès maintenant et vous abonner plus tard. Renouvellement automatique, résiliable à tout moment sur Amazon.</string>
     <string name="term_yearly">Annuel</string>
     <string name="term_monthly">Mensuel</string>
     <string name="price_trial_days_yearly">%1$d jours gratuits, puis %2$s/an</string>

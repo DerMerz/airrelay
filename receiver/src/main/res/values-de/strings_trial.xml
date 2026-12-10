@@ -7,4 +7,5 @@
     <string name="trial_warning">Die Gratis-Übertragung endet in 1 Minute.</string>
     <string name="trial_time_up">Die Gratis-Übertragung ist nach 15 Minuten beendet.</string>
     <string name="trial_used_up">Du hast alle Gratis-Übertragungen genutzt.</string>
+    <string name="trial_continue">Gratis weiterspiegeln</string>
 </resources>

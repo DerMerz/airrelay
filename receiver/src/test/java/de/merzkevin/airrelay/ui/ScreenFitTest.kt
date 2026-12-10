@@ -40,7 +40,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowNetworkCapabilities
 
@@ -259,11 +259,11 @@ class ScreenFitTest {
         problems += measure(a, out, where)
     }
 
-    /** The rating dialog (T-AIRRELAY-BEWERTUNG) as the TV lays it out: at most the screen, centred. */
+    /** The rating dialog (T-AIRRELAY-BEWERTUNG, Befund 2) as the TV lays it out: at most the screen, centred. */
     private fun checkRatingDialog(a: MainActivity, out: Output, where: String) {
         a.showRatingDialog()
         ShadowLooper.idleMainLooper()
-        val d = ShadowAlertDialog.getLatestAlertDialog()
+        val d = ShadowDialog.getLatestDialog()
         if (d == null || !d.isShowing) {
             problems += "$where: rating dialog is not shown"
             return
@@ -277,9 +277,9 @@ class ScreenFitTest {
         val top = (out.heightPx - decor.measuredHeight) / 2
         decor.layout(left, top, left + decor.measuredWidth, top + decor.measuredHeight)
         problems += measure(a, out, where, decor)
-        for (b in listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEUTRAL, android.app.AlertDialog.BUTTON_NEGATIVE)) {
-            val v = d.getButton(b)
-            if (v == null || !v.isShown || v.width == 0) problems += "$where: rating dialog button $b is not on screen"
+        for (b in listOf(R.id.rating_button_yes, R.id.rating_button_later, R.id.rating_button_no)) {
+            val v = d.findViewById<View>(b)
+            if (v == null || !v.isShown || v.width == 0) problems += "$where: rating dialog button ${a.resources.getResourceEntryName(b)} is not on screen"
         }
         d.dismiss()
         ShadowLooper.idleMainLooper()
@@ -434,6 +434,19 @@ class ScreenFitTest {
                 check(a, out, "$tag ${s.label} trial $lock")
                 expectShown(a, R.id.attempt_text, "$tag ${s.label} trial $lock")
             }
+            // Befund 3 (Prüfer 10.12.): after 15 minutes with free transfers left, the iPhone that
+            // came back by itself is held; the button for the next one stands beside the counter,
+            // with every name
+            for (n in names) {
+                subs()[1].set(de)
+                trial(used = 1, lock = TrialDecision.TIME_UP)
+                Subscriptions.onSenderRefused()
+                ShadowLooper.idleMainLooper()
+                a.onStateChanged(state(name = n))
+                check(a, out, "$tag held after time-up [$n]")
+                expectShown(a, R.id.trial_continue, "$tag held after time-up [$n]")
+                expectShown(a, R.id.attempt_text, "$tag held after time-up [$n]")
+            }
             // the warning in the last minute of a free transfer, over the picture
             subs()[1].set(de)
             trial(used = 1, running = true)
@@ -458,8 +471,8 @@ class ScreenFitTest {
          *  + 6 refused + 5 statuses x 4 names + 4 audio + 1 connecting + 1 mirroring + 1 licences
          *  + Wi-Fi: 2 texts x 4 names waiting + 3 portrait pictures x 2 texts + 1 landscape + 1 after
          *  + trial: 6 states x 4 names with 3 left + 1 with 1 left + 7 messages + 2 states x 2 reasons
-         *  + 1 warning + 1 rating dialog). */
+         *  + held after time-up x 4 names (Befund 3) + 1 warning + 1 rating dialog). */
         const val CASES = 2 * 12 * 5 * (1 + 8 * 4 + 7 + 6 + 5 * 4 + 4 + 1 + 1 + 1 + 2 * 4 + 3 * 2 + 1 + 1 +
-            6 * 4 + 1 + 7 + 2 * 2 + 1 + 1)
+            6 * 4 + 1 + 7 + 2 * 2 + 4 + 1 + 1)
     }
 }

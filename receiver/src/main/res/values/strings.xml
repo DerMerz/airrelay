@@ -43,6 +43,7 @@
     <string name="offer_headline_trial">Try it free</string>
     <string name="offer_headline">Unlock screen mirroring</string>
     <string name="offer_renewal">Mirroring needs a subscription. It renews automatically, cancel any time in your Amazon account.</string>
+    <string name="offer_renewal_trial_left">You can mirror for free now and subscribe later. It renews automatically, cancel any time in your Amazon account.</string>
     <string name="term_yearly">Yearly</string>
     <string name="term_monthly">Monthly</string>
     <string name="price_trial_days_yearly">%1$d days free, then %2$s/year</string>

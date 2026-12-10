@@ -38,6 +38,7 @@
     <string name="offer_headline_trial">Experimenta grátis</string>
     <string name="offer_headline">Desbloquear a duplicação de ecrã</string>
     <string name="offer_renewal">Duplicar requer subscrição. Renovação automática; cancela quando quiseres na conta Amazon.</string>
+    <string name="offer_renewal_trial_left">Já podes duplicar grátis e subscrever mais tarde. Renovação automática; cancela quando quiseres na conta Amazon.</string>
     <string name="term_yearly">Anual</string>
     <string name="term_monthly">Mensal</string>
     <string name="price_trial_days_yearly">%1$d dias grátis, depois %2$s/ano</string>

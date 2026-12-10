@@ -8,4 +8,5 @@
     <string name="trial_warning">The free transfer ends in 1 minute.</string>
     <string name="trial_time_up">The free transfer has ended after 15 minutes.</string>
     <string name="trial_used_up">You have used all free transfers.</string>
+    <string name="trial_continue">Continue for free</string>
 </resources>

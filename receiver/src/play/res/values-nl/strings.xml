@@ -5,6 +5,7 @@
     <string name="start_failed_body">Er ging iets mis bij het starten. Probeer het opnieuw. Helpt dat niet, herstart dan de tv.</string>
     <string name="licenses_intro">Deze app is vrije software. Je mag hem verspreiden en aanpassen onder de voorwaarden van de GNU General Public License, versie 3. Hij wordt geleverd zonder enige garantie.\n\nBroncode: %1$s\n\nGebruikte software:\n• android-airplay-server van jqssun (GPL-3.0), de basis van deze app\n• UxPlay (GPL-3.0), met delen van RPiPlay en ShairPlay (LGPL-2.1 of later) en playfair (GPL)\n• libplist (LGPL-2.1 of later)\n• llhttp (MIT)\n• OpenSSL (Apache-2.0)\n• FFmpeg, alleen de ALAC-decoder (LGPL-2.1 of later)\n• Oboe (Apache-2.0)\n• AndroidX Media3 (ExoPlayer), AndroidX, Guava en de Kotlin-standaardbibliotheek (Apache-2.0), Checker Framework-annotaties (MIT)\n• Google Play Billing Library (Android Software Development Kit License)\n\niPhone en iPad zijn handelsmerken van Apple Inc. Google Play is een handelsmerk van Google LLC. Deze app is niet verbonden aan Apple of Google.\n\nHierna volgt de volledige tekst van de GNU General Public License, versie 3 (Engels).</string>
     <string name="offer_renewal">Spiegelen vereist een abonnement. Verlengt vanzelf, altijd opzegbaar in Google Play.</string>
+    <string name="offer_renewal_trial_left">Je kunt nu gratis spiegelen en later een abonnement nemen. Verlengt vanzelf, altijd opzegbaar in Google Play.</string>
     <string name="price_unknown">Prijs volgens Google Play</string>
     <string name="checking_headline">Abonnement controleren bij Google Play …</string>
     <string name="unreachable_headline">Google Play is niet bereikbaar</string>
@@ -14,4 +15,5 @@
     <string name="msg_amazon_unreachable">Google Play is nu niet bereikbaar. Controleer de internetverbinding en probeer het opnieuw.</string>
     <string name="msg_nothing_to_restore">Geen actief abonnement op dit Google-account.</string>
     <string name="subscription_info">Abonnement: beheer of zeg het op in de Google Play-app via Profiel &gt; Betalingen en abonnementen &gt; Abonnementen, of op play.google.com. Zeg je op, dan loopt het abonnement door tot het einde van de betaalde periode.</string>
+    <string name="rating_body">Een beoordeling in Google Play helpt enorm. Bedankt!</string>
 </resources>
