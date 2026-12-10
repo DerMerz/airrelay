@@ -83,8 +83,43 @@ interface KeyValueStore {
     fun getInt(key: String, default: Int): Int
     fun getLong(key: String, default: Long): Long
     fun getBoolean(key: String, default: Boolean): Boolean
-    /** Written to disk before it returns (commit), false if that failed. */
+    fun contains(key: String): Boolean
+    /**
+     * Written to disk before it returns (commit), false if that failed. Like
+     * SharedPreferences.commit(), the values are taken into memory FIRST and stay there when the
+     * write to disk fails: every reader then sees what is not stored. Write through
+     * [commitOrUndo], never through this directly.
+     */
     fun putAll(ints: Map<String, Int> = emptyMap(), longs: Map<String, Long> = emptyMap(), booleans: Map<String, Boolean> = emptyMap()): Boolean
+    /** Removes [keys], with the same commit semantics as [putAll]. */
+    fun remove(keys: Set<String>): Boolean
+}
+
+/**
+ * Writes like [KeyValueStore.putAll]; when the write to disk fails, the previous values are put
+ * back (and keys that were missing removed again), so nothing reads a value that is not stored
+ * (Nachprüfung 10.12. II, Befund 1: SharedPreferences kept a failed count in memory, one transfer
+ * and three failed counts read 4, the next count stored 5, and the viewer got two free transfers
+ * instead of three). The undo may fail on disk as well: in memory it always lands, and the file
+ * still holds the previous values, so memory and disk agree again.
+ */
+fun KeyValueStore.commitOrUndo(
+    ints: Map<String, Int> = emptyMap(),
+    longs: Map<String, Long> = emptyMap(),
+    booleans: Map<String, Boolean> = emptyMap(),
+): Boolean {
+    val missing = (ints.keys + longs.keys + booleans.keys).filterNot { contains(it) }.toSet()
+    val oldInts = ints.keys.filter { contains(it) }.associateWith { getInt(it, 0) }
+    val oldLongs = longs.keys.filter { contains(it) }.associateWith { getLong(it, 0L) }
+    val oldBooleans = booleans.keys.filter { contains(it) }.associateWith { getBoolean(it, false) }
+    if (putAll(ints, longs, booleans)) {
+        return true
+    }
+    putAll(oldInts, oldLongs, oldBooleans)
+    if (missing.isNotEmpty()) {
+        remove(missing)
+    }
+    return false
 }
 
 /**
@@ -121,11 +156,11 @@ class TrialCounter(private val store: KeyValueStore) {
     val used: Int get() = store.getInt(UsagePrefs.KEY_TRIAL_USED, 0).coerceAtLeast(0)
 
     /** Counts one free transfer; false if it could not be stored (then it must not start). */
-    fun countOne(): Boolean = store.putAll(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to used + 1))
+    fun countOne(): Boolean = store.commitOrUndo(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to used + 1))
 
     /** Gives one back: the subscription was confirmed while the transfer ran (a subscriber whose
      *  status was still being checked must not lose a free transfer). Never below 0. */
-    fun refundOne(): Boolean = store.putAll(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to (used - 1).coerceAtLeast(0)))
+    fun refundOne(): Boolean = store.commitOrUndo(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to (used - 1).coerceAtLeast(0)))
 }
 
 /**

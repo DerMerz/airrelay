@@ -56,3 +56,18 @@ fun startOutcome(ip: String?, nativeReady: Boolean, boundPort: Int?): ServerStat
  * plain start, unchanged.
  */
 fun needsFullScreenAlert(sdkInt: Int): Boolean = sdkInt >= 29
+
+/** The runtime permission behind every notification from Android 13 (API 33) on. */
+const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+
+/**
+ * Whether the app asks for [POST_NOTIFICATIONS] (Nachprüfung 10.12. II, Befund 3). From Android
+ * 13 on, a notification without it is dropped, so on Google TV the "open the app" alert of a
+ * refused iPhone never appeared. Asked only where the build declares it (the Play build; Fire OS
+ * is Android 11 at most, and the Amazon build stays as it was), only when it is not granted, and
+ * only on a fresh start of the screen ([freshStart]), never again on a recreation or a resume
+ * (the system dialog pauses the activity; asking on resume would ask in a loop). After two
+ * refusals the system itself no longer shows the dialog.
+ */
+fun asksForNotifications(sdkInt: Int, declared: Boolean, granted: Boolean, freshStart: Boolean): Boolean =
+    sdkInt >= 33 && declared && !granted && freshStart

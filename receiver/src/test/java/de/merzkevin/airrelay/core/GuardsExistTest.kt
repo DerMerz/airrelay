@@ -128,7 +128,17 @@ class GuardsExistTest {
         val alert = svc.substringAfter("private fun showOpenAlert(reason: FrontReason) {").substringBefore("\n    }\n")
         assertTrue("the alert no longer asks refusalAlert", alert.contains(
             "refusalAlertText(this, refusalAlert(Subscriptions.access, LicenseGate.trialLock, LicenseGate.trialUsed))"))
-        assertTrue(alert.contains(".setContentText(text)"))
+        // Nachprüfung 10.12. II, Befund 2: the whole text (BigTextStyle in openAlertNotification, OpenAlertTest)
+        assertTrue("the alert no longer goes through openAlertNotification",
+            alert.contains("openAlertNotification(this, ALERT_CHANNEL_ID, text, open, ALERT_TIMEOUT_MS)"))
+        assertFalse("a second alert builder beside openAlertNotification", alert.contains("Notification.Builder("))
+        // Nachprüfung 10.12. II, Befund 1: every write of the usage file goes through commitOrUndo
+        for (f in listOf("core/FreeTrial.kt", "core/RatingPrompt.kt", "MainActivity.kt", "ReceiverService.kt")) {
+            val src = File(moduleDir, "src/main/java/de/merzkevin/airrelay/$f").readText()
+            assertEquals("$f writes the usage file past commitOrUndo", 0, Regex("store\\.putAll\\(").findAll(src).count())
+        }
+        // Nachprüfung 10.12. II, Befund 3: Android 13+ asks for POST_NOTIFICATIONS on a fresh start
+        assertTrue("MainActivity no longer asks for notifications", main.contains("askForNotifications(freshStart = savedInstanceState == null)"))
         assertEquals("alert_refused only through refusalAlertText", 0, Regex("R\\.string\\.alert_refused").findAll(svc).count())
         // the lock screen asks the line with the free transfers left, in all three places
         assertEquals(3, Regex("lockLine\\([^)]*, LicenseGate\\.trialLock, LicenseGate\\.trialUsed\\)").findAll(main).count())
@@ -296,6 +306,11 @@ class GuardsExistTest {
             "core/OfferTextTest.kt" to listOf("theOfferSentenceFollowsTheFreeTransfersLeft"),
             "res/StoreNameTest.kt" to listOf("everyTextNamesTheStoreOfItsBuild", "theCheckCatchesAWrongStore"),
             "res/RefusalAlertTextTest.kt" to listOf("noAlertAsksForASubscriptionWhileFreeTransfersAreLeft"),
+            "UsageStoreTest.kt" to listOf("countsThatCouldNotBeStoredDoNotEatFreeTransfers", "aRatingSaveThatCouldNotBeStoredChangesNothing"),
+            "core/FreeTrialTest.kt" to listOf("failedCountsDoNotEatFreeTransfers", "aFailedRatingSaveLeavesTheStoredState"),
+            "res/OpenAlertTest.kt" to listOf("everyAlertShowsItsWholeText"),
+            "ui/NotificationPermissionTest.kt" to listOf("playAsksOnAndroid13AndLaterAmazonNever"),
+            "core/NotificationAskTest.kt" to listOf("asksOnlyFromAndroid13WhenDeclaredAndNotGranted"),
         )
         for ((path, wanted) in names) {
             val f = File(moduleDir, "src/test/java/de/merzkevin/airrelay/$path")

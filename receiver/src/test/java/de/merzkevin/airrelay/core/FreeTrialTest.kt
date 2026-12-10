@@ -102,23 +102,86 @@ class FreeTrialTest {
         val disk = MemoryStore(failWrites = true)
         assertFalse(TrialCounter(disk).countOne())
         assertEquals(0, TrialCounter(disk).used)
+        assertFalse("a key that a failed write created is gone again", disk.contains(UsagePrefs.KEY_TRIAL_USED))
     }
 
-    /** Stand-in for SharedPreferences, also used by the rating tests. */
-    class MemoryStore(private val failWrites: Boolean = false) : KeyValueStore {
+    /**
+     * The Prüfer's case (Nachprüfung 10.12. II, Befund 1) on a store that keeps failed writes in
+     * memory as Android does: one transfer, three counts that could not be stored, then the disk
+     * works again. The viewer still has two free transfers, and the next count stores 2, not 5.
+     */
+    @Test
+    fun failedCountsDoNotEatFreeTransfers() {
+        val disk = MemoryStore()
+        assertTrue(TrialCounter(disk).countOne())
+        disk.failWrites = true
+        repeat(3) {
+            assertFalse(TrialCounter(disk).countOne())
+            assertEquals("count ${it + 1} failed: still one used", 1, TrialCounter(disk).used)
+        }
+        assertEquals(2, freeTransfersLeft(TrialCounter(disk).used))
+        assertFalse("a failed give-back does not give back either", TrialCounter(disk).refundOne())
+        assertEquals(1, TrialCounter(disk).used)
+        disk.failWrites = false
+        assertTrue(TrialCounter(disk).countOne())
+        assertEquals(2, TrialCounter(disk).used)
+        assertEquals(2, disk.disk[UsagePrefs.KEY_TRIAL_USED])
+        assertEquals(1, freeTransfersLeft(TrialCounter(disk).used))
+    }
+
+    /** The same for the rating state: a failed save leaves the state that is stored. */
+    @Test
+    fun aFailedRatingSaveLeavesTheStoredState() {
+        val disk = MemoryStore()
+        val store = RatingStore(disk)
+        val stored = RatingState(successDays = 2, lastSuccessDay = 10, laterCount = 0, laterDay = -1, done = false)
+        assertTrue(store.save(stored))
+        disk.failWrites = true
+        assertFalse(store.save(stored.copy(successDays = 3, lastSuccessDay = 11, laterCount = 1, laterDay = 11, done = true)))
+        assertEquals(stored, store.load())
+        // keys that were missing before the failed save are missing again
+        val fresh = MemoryStore(failWrites = true)
+        assertFalse(RatingStore(fresh).save(stored))
+        assertEquals(RatingState(), RatingStore(fresh).load())
+        assertTrue(UsagePrefs.KEYS.none { fresh.contains(it) })
+    }
+
+    /**
+     * Stand-in for SharedPreferences, also used by the rating tests. A failed write behaves as
+     * Android's does (SharedPreferencesImpl: commitToMemory, then the disk write fails, commit()
+     * says false): the values are in memory all the same and every reader sees them (Nachprüfung
+     * 10.12. II, Befund 1). [failWrites] can be switched on and off, as a full disk comes and goes.
+     */
+    class MemoryStore(var failWrites: Boolean = false) : KeyValueStore {
         val ints = HashMap<String, Int>()
         val longs = HashMap<String, Long>()
         val booleans = HashMap<String, Boolean>()
+        /** What a new process would read: only what a successful commit wrote. */
+        val disk = HashMap<String, Any>()
         override fun getInt(key: String, default: Int) = ints[key] ?: default
         override fun getLong(key: String, default: Long) = longs[key] ?: default
         override fun getBoolean(key: String, default: Boolean) = booleans[key] ?: default
+        override fun contains(key: String) = key in ints || key in longs || key in booleans
         override fun putAll(ints: Map<String, Int>, longs: Map<String, Long>, booleans: Map<String, Boolean>): Boolean {
-            if (failWrites) {
-                return false
-            }
             this.ints += ints
             this.longs += longs
             this.booleans += booleans
+            return persist()
+        }
+        override fun remove(keys: Set<String>): Boolean {
+            ints -= keys
+            longs -= keys
+            booleans -= keys
+            return persist()
+        }
+        private fun persist(): Boolean {
+            if (failWrites) {
+                return false
+            }
+            disk.clear()
+            disk += ints
+            disk += longs
+            disk += booleans
             return true
         }
     }

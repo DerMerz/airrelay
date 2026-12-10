@@ -85,7 +85,7 @@ class RatingStore(private val store: KeyValueStore) {
         done = store.getBoolean(UsagePrefs.KEY_RATING_DONE, false),
     )
 
-    fun save(s: RatingState): Boolean = store.putAll(
+    fun save(s: RatingState): Boolean = store.commitOrUndo(
         ints = mapOf(UsagePrefs.KEY_RATING_SUCCESS_DAYS to s.successDays, UsagePrefs.KEY_RATING_LATER_COUNT to s.laterCount),
         longs = mapOf(UsagePrefs.KEY_RATING_LAST_SUCCESS_DAY to s.lastSuccessDay, UsagePrefs.KEY_RATING_LATER_DAY to s.laterDay),
         booleans = mapOf(UsagePrefs.KEY_RATING_DONE to s.done),

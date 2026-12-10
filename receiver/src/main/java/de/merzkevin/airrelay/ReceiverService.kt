@@ -602,17 +602,8 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
             // when no free transfer is left; GuardsExistTest pins this call
             val text = if (reason == FrontReason.MIRRORING) getString(R.string.alert_mirroring) else
                 refusalAlertText(this, refusalAlert(Subscriptions.access, LicenseGate.trialLock, LicenseGate.trialUsed))
-            val n = Notification.Builder(this, ALERT_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(getString(R.string.app_name))
-                .setContentText(text)
-                .setCategory(Notification.CATEGORY_CALL)
-                .setFullScreenIntent(open, true)
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .setTimeoutAfter(ALERT_TIMEOUT_MS)
-                .build()
-            nm.notify(ALERT_NOTIFICATION_ID, n)
+            // the whole text, not its first line (Nachprüfung 10.12. II, Befund 2); OpenAlertTest
+            nm.notify(ALERT_NOTIFICATION_ID, openAlertNotification(this, ALERT_CHANNEL_ID, text, open, ALERT_TIMEOUT_MS))
         } catch (e: Exception) {
             Log.w(TAG, "could not show the open alert", e)
         }

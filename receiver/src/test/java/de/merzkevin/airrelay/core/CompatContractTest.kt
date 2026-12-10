@@ -279,6 +279,9 @@ object CompatContract {
         override fun getInt(key: String, default: Int): Int = default.also { r(key, "int") }
         override fun getLong(key: String, default: Long): Long = default.also { r(key, "long") }
         override fun getBoolean(key: String, default: Boolean): Boolean = default.also { r(key, "boolean") }
+        /** Nothing stored: [commitOrUndo] reads no previous value, so the record is what the app reads. */
+        override fun contains(key: String): Boolean = false
+        override fun remove(keys: Set<String>): Boolean = true
         override fun putAll(ints: Map<String, Int>, longs: Map<String, Long>, booleans: Map<String, Boolean>): Boolean {
             ints.keys.forEach { w(it, "int") }
             longs.keys.forEach { w(it, "long") }

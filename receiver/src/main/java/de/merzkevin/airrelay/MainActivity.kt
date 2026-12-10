@@ -13,6 +13,7 @@ import android.content.ComponentName
 import android.content.res.Configuration
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Bundle
@@ -53,7 +54,9 @@ import de.merzkevin.airrelay.core.LockLine
 import de.merzkevin.airrelay.core.TermLabel
 import de.merzkevin.airrelay.core.WifiAdvice
 import de.merzkevin.airrelay.core.WifiThresholds
+import de.merzkevin.airrelay.core.POST_NOTIFICATIONS
 import de.merzkevin.airrelay.core.afterAttempt
+import de.merzkevin.airrelay.core.asksForNotifications
 import de.merzkevin.airrelay.core.backActionFor
 import de.merzkevin.airrelay.core.fitCentered
 import de.merzkevin.airrelay.core.freeTransfersLeft
@@ -224,6 +227,28 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
         Subscriptions.init(this)
         render(lastState)
         DebugHooks.onActivityIntent(this, intent)
+        askForNotifications(freshStart = savedInstanceState == null)
+    }
+
+    /**
+     * Android 13+ (Google TV, Play build): without POST_NOTIFICATIONS the "open the app" alert of
+     * a refused iPhone is dropped while the app is in the background, and the viewer never learns
+     * why the iPhone was refused (Nachprüfung 10.12. II, Befund 3). The Play build declares it
+     * (src/play/AndroidManifest.xml); [asksForNotifications] decides, NotificationPermissionTest
+     * checks both builds.
+     */
+    private fun askForNotifications(freshStart: Boolean) {
+        val declared = try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions?.contains(POST_NOTIFICATIONS) == true
+        } catch (e: Exception) {
+            false
+        }
+        val granted = checkSelfPermission(POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (asksForNotifications(android.os.Build.VERSION.SDK_INT, declared, granted, freshStart)) {
+            requestPermissions(arrayOf(POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -728,6 +753,8 @@ class MainActivity : Activity(), ReceiverService.Listener, SurfaceHolder.Callbac
     }
 
     companion object {
+        private const val REQUEST_NOTIFICATIONS = 33
+
         /** Whether the activity is on screen; the service skips the Fire OS 8 alert then. */
         @Volatile var visible = false
             private set

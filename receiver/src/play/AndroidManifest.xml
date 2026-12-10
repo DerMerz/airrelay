@@ -6,6 +6,12 @@
          Android 14). Without it the open alert stays an ordinary notification. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
 
+    <!-- Play: Google TV runs Android 12 to 14. From Android 13 on a notification needs this runtime
+         permission, or the "open the app" alert of a refused iPhone is dropped; MainActivity asks for
+         it on a fresh start (asksForNotifications). Fire OS is Android 11 at most: the Amazon build
+         does not declare it and stays as it was. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Play: offered on TV devices only, not on phones -->
     <uses-feature android:name="android.software.leanback" android:required="true" tools:replace="android:required" />
 
