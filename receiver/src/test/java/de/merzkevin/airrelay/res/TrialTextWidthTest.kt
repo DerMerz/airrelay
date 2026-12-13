@@ -5,21 +5,31 @@
  */
 package de.merzkevin.airrelay.res
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.Font
-import java.awt.font.FontRenderContext
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
  * The counter of free transfers ("3 free transfers left") fits on one line of the waiting and
  * lock screen of a 1080p TV (960x540 dp, font scale capped at 1.0, FontScale) in every language,
- * also beside the "Continue for free" button after a time-up. Measured on the JVM with the
- * system sans-serif font (wider than Roboto) plus 15 % (counter alone) or 5 % (with the button).
- * ScreenFitTest checks the real rendering in Robolectric; this one runs without an Android SDK.
+ * also beside the "Continue for free" button after a time-up. Measured by the Android text
+ * engine (Robolectric, native graphics: Minikin with the device fonts, CJK and Devanagari
+ * included) in the font each view really uses, plus 15 % (counter alone) or 5 % (with the
+ * button). java.awt is not on the classpath of Android unit tests (Mac-Lauf 13.12.2026: the
+ * former AWT measurement did not compile with the Android SDK). ScreenFitTest checks the
+ * laid-out activity; this one checks every plural form and count against the column.
  */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
 class TrialTextWidthTest {
 
     private val layout = File(StringRes.moduleDir, "src/main/res/layout/activity_main.xml").readText()
@@ -39,12 +49,44 @@ class TrialTextWidthTest {
 
     private fun intAttr(view: String, name: String): Int = Regex("$name=\"(\\d+)(dp|sp)\"").find(view)!!.groupValues[1].toInt()
 
-    private val font = Font(Font.SANS_SERIF, Font.PLAIN, 100)
-    private val frc = FontRenderContext(null, true, true)
+    /** The counter has no font of its own: the theme's TextView, sans-serif. */
+    private val counterPaint = paint("sans-serif")
+    /** The button is a TvButton: sans-serif-medium (pinned in fontsAreTheOnesOfTheViews). */
+    private val buttonPaint = paint("sans-serif-medium")
 
-    private fun widthDp(text: String, sizeSp: Int): Double {
-        assertEquals("no font for \"$text\"", -1, font.canDisplayUpTo(text))
-        return font.getStringBounds(text, frc).width / 100.0 * sizeSp * SAFETY
+    private fun paint(family: String) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(family, Typeface.NORMAL)
+        textSize = 100f
+    }
+
+    private fun widthDp(text: String, sizeSp: Int, paint: Paint = counterPaint): Double {
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val ch = String(Character.toChars(cp))
+            assertTrue("no glyph for '$ch' in \"$text\"", Character.isWhitespace(cp) || paint.hasGlyph(ch))
+            i += Character.charCount(cp)
+        }
+        val w = paint.measureText(text).toDouble()
+        assertTrue("nothing measured for \"$text\"", text.isBlank() || w > 0.0)
+        return w / 100.0 * sizeSp * SAFETY
+    }
+
+    private fun styleBlock(name: String): String {
+        val themes = File(StringRes.moduleDir, "src/main/res/values/themes.xml").readText()
+        return themes.substringAfter("<style name=\"$name\"").substringBefore("</style>")
+    }
+
+    /** The measurement uses the fonts the views really have; a new font must change this test. */
+    @Test
+    fun fontsAreTheOnesOfTheViews() {
+        val counter = view("trial_counter")
+        assertFalse("trial_counter got its own font", counter.contains("fontFamily") || counter.contains("style="))
+        assertFalse("the theme's TextView got a font", styleBlock("TextNoHyphens").contains("fontFamily"))
+        assertTrue("trial_continue is no TvButton", view("trial_continue").contains("style=\"@style/TvButton\""))
+        assertTrue("TvButton changed its font", styleBlock("TvButton").contains("<item name=\"android:fontFamily\">sans-serif-medium</item>"))
+        // medium really is a different (wider) face than regular, so the two paints are not one
+        assertTrue(buttonPaint.measureText("Continuer gratuitement") > counterPaint.measureText("Continuer gratuitement"))
     }
 
     private fun texts(locale: String): Map<String, String> =
@@ -67,7 +109,7 @@ class TrialTextWidthTest {
             val t = texts(locale)
             val forms = t.filterKeys { StringRes.base(it) == "trial_remaining" }.values
             assertTrue("$locale: no counter text", forms.isNotEmpty())
-            val buttonDp = widthDp(t.getValue("trial_continue"), buttonSp) + buttonPad
+            val buttonDp = widthDp(t.getValue("trial_continue"), buttonSp, buttonPaint) + buttonPad
             for (form in forms) {
                 for (n in 1..3) {
                     val text = form.replace("%d", n.toString())
@@ -113,7 +155,7 @@ class TrialTextWidthTest {
         const val TV_WIDTH_DP = 960
         /** On the counter alone. */
         const val SAFETY = 1.15
-        /** On counter and button in one row (measured 2026-12-13 with Inter: at most 464 dp of 500). */
+        /** On counter and button in one row. */
         const val SAFETY_WITH_BUTTON = 1.05
     }
 }
