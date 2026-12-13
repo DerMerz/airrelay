@@ -83,6 +83,12 @@ class StoreFlavorGuardTest {
         assertTrue(m.contains("<category android:name=\"android.intent.category.LEANBACK_LAUNCHER\" />"))
         assertTrue(m.contains("<uses-feature android:name=\"android.hardware.touchscreen\" android:required=\"false\" />"))
         assertTrue("startForeground fails on Android 14+ without it", m.contains("android:foregroundServiceType=\"connectedDevice\""))
+        // on the element of the service that calls startForeground, not just anywhere
+        assertTrue("ReceiverService is gone from the manifest", m.contains("android:name=\".ReceiverService\""))
+        val service = m.substringAfter("android:name=\".ReceiverService\"").substringBefore(">")
+        assertTrue("ReceiverService lost its foregroundServiceType: $service", service.contains("android:foregroundServiceType=\"connectedDevice\""))
+        assertTrue("the type needs its permission on Android 14+",
+            m.contains("<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE\" />"))
         assertTrue(m.contains("<uses-feature android:name=\"android.software.leanback\""))
         assertTrue(File(moduleDir, "src/main/res/drawable-xhdpi/banner.png").exists())
         assertTrue("16 KB pages", gradle.contains("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"))

@@ -114,9 +114,9 @@ class TrialTextWidthTest {
                 for (n in 1..3) {
                     val text = form.replace("%d", n.toString())
                     val counterText = widthDp(text, counterSp)
-                    val alone = counterText * SAFETY + counterPad
+                    val alone = aloneDp(counterText, counterPad)
                     // the button only shows while free transfers are left after a time-up
-                    val withButton = (counterText + buttonText) * SAFETY_WITH_BUTTON + counterPad + buttonPad
+                    val withButton = withButtonDp(counterText, buttonText, counterPad, buttonPad)
                     if (alone > column || withButton > column) {
                         tooWide += "$locale \"$text\": ${alone.toInt()} dp, with button ${withButton.toInt()} dp > $column dp"
                     }
@@ -149,7 +149,32 @@ class TrialTextWidthTest {
     @Test
     fun aTooLongCounterIsCaught() {
         val long = "Il vous reste encore %d diffusions gratuites sur ce téléviseur".replace("%d", "3")
-        assertTrue(widthDp(long, 16) * SAFETY + 32 > columnDp())
+        assertTrue(aloneDp(widthDp(long, 16), 32) > columnDp())
+    }
+
+    /**
+     * Counter-check of the row with the button: a counter that fits alone, beside a button text
+     * that is too long, is caught. Without the button's text in the sum it would pass.
+     */
+    @Test
+    fun aTooLongButtonIsCaught() {
+        val counter = widthDp("3 free transfers left", 16)
+        assertTrue("the counter alone must fit for this check", aloneDp(counter, 32) <= columnDp())
+        val button = widthDp("Continue watching for free on this television right now", 16, buttonPaint)
+        assertTrue(withButtonDp(counter, button, 32, 52) > columnDp())
+    }
+
+    /**
+     * The safety factor scales the measured text widths only, never the paddings and margins,
+     * which are exact dp (Befund 2, 13.12.2026). Fixed numbers, so a change of the formula
+     * cannot pass unnoticed.
+     */
+    @Test
+    fun theSafetyFactorScalesTextsNotPaddings() {
+        assertEquals(377.0, aloneDp(300.0, 32), 1e-9)
+        assertEquals(32.0, aloneDp(0.0, 32), 1e-9)
+        assertEquals(399.0, withButtonDp(200.0, 100.0, 32, 52), 1e-9)
+        assertEquals(84.0, withButtonDp(0.0, 0.0, 32, 52), 1e-9)
     }
 
     companion object {
@@ -158,5 +183,12 @@ class TrialTextWidthTest {
         const val SAFETY = 1.15
         /** On counter and button in one row. */
         const val SAFETY_WITH_BUTTON = 1.05
+
+        /** Counter alone: its text width plus 15 %, its paddings exact. */
+        fun aloneDp(counterText: Double, counterPad: Int): Double = counterText * SAFETY + counterPad
+
+        /** Counter and button in one row: both text widths plus 5 %, paddings and margin exact. */
+        fun withButtonDp(counterText: Double, buttonText: Double, counterPad: Int, buttonPad: Int): Double =
+            (counterText + buttonText) * SAFETY_WITH_BUTTON + counterPad + buttonPad
     }
 }
