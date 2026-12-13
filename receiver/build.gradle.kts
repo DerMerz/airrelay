@@ -144,6 +144,12 @@ android {
         checkReleaseBuilds = true
         // every shipped language is complete (T-AIRRELAY-SPRACHEN, TranslationCompletenessTest)
         error += listOf("MissingTranslation", "MissingQuantity")
+        // Checked one by one on 13.12.2026 (Mac-Lauf Gratisprobe), each harmless:
+        // Play manifest fragment seen alone (MissingClass of the removed Amazon IAP entries,
+        // MissingLeanbackLauncher, ImpliedTouchscreenHardware, ForegroundServiceType: the merged
+        // manifest has all of them), and NotificationPermission in the Amazon build (Fire OS is
+        // Android 11 at most). Nothing new may join it: a new error still fails the build.
+        baseline = file("lint-baseline.xml")
     }
 
     testOptions {

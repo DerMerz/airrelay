@@ -615,6 +615,10 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
 
     /** Android 10+: high-priority notification with a full-screen intent that opens the app. */
     private fun showOpenAlert(reason: FrontReason) {
+        // The caller only comes here from Android 10 on (needsFullScreenAlert). The check is
+        // repeated where lint can see it: NotificationChannel does not exist below API 26, and a
+        // NoClassDefFoundError there is an Error that no catch (e: Exception) below would stop.
+        if (Build.VERSION.SDK_INT < 29) return
         try {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(
