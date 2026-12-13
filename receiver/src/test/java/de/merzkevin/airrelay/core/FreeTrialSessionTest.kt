@@ -32,6 +32,21 @@ class FreeTrialSessionTest {
         override fun warn() { warned++ }
         override fun timeUp() { timeUps++ }
         override fun countFailed() { countFails++ }
+        override fun freeEnded() {
+            freeEnds++
+            hlsPlaying = false
+        }
+    }
+
+    private var freeEnds = 0
+    /** The HLS player as the service drives it: /play starts it, freeEnded stops it (hls?.stop()). */
+    private var hlsPlaying = false
+
+    /** The player's report "ready" (hlsReporter): counts only while the player still runs. */
+    private fun FreeTrialSession.hlsReady() {
+        if (hlsPlaying) {
+            onMediaArrived()
+        }
     }
 
     /** A sender asks and, if it is let in, its first picture arrives (the transfer really runs). */
@@ -73,6 +88,82 @@ class FreeTrialSessionTest {
     }
 
     private val min = 60_000L
+
+    /** Prüfbericht 84e2400, Befund 1: the sender leaves while the player still buffers. */
+    @Test
+    fun anHlsVideoThatIsNotReadyWhenTheSenderLeavesIsStopped() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = session(disk)
+        t.onSenderAsks()
+        assertTrue(LicenseGate.admitsSender())
+        hlsPlaying = true
+        t.onLastSenderGone()
+        assertFalse("an uncounted free transfer ended, the player must not run on", hlsPlaying)
+        assertEquals(1, freeEnds)
+        t.hlsReady()
+        advance(60 * min)
+        assertEquals(0, LicenseGate.trialUsed)
+        assertEquals(null, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    /** Prüfbericht 84e2400, Befund 2 (since 0.1.8): a counted video outlived its sender without a limit. */
+    @Test
+    fun aPlayingHlsVideoStopsWithItsSender() {
+        val t = session(FreeTrialTest.MemoryStore())
+        t.onSenderAsks()
+        hlsPlaying = true
+        t.hlsReady()
+        assertEquals(1, LicenseGate.trialUsed)
+        advance(3 * min)
+        t.onLastSenderGone()
+        assertFalse("the free transfer is over, so is its video", hlsPlaying)
+        assertEquals(1, freeEnds)
+        assertEquals(0, timeUps)
+    }
+
+    /** Prüfbericht 84e2400, Befund 3: the old player can no longer count the next sender's transfer. */
+    @Test
+    fun theOldPlayerDoesNotCountTheNextTransfer() {
+        val t = session(FreeTrialTest.MemoryStore())
+        t.onSenderAsks()
+        hlsPlaying = true
+        t.hlsReady()
+        t.onLastSenderGone()
+        t.onSenderAsks()
+        t.hlsReady()
+        assertEquals("the next transfer waits for its own picture", 1, LicenseGate.trialUsed)
+        t.onMediaArrived()
+        assertEquals(2, LicenseGate.trialUsed)
+    }
+
+    /** Subscribers keep what plays when the sender goes: no stop, as before. */
+    @Test
+    fun aSubscriberIsNotStoppedWhenTheSenderLeaves() {
+        val t = session(FreeTrialTest.MemoryStore())
+        LicenseGate.access = Access.UNLOCKED
+        t.onSenderAsks()
+        hlsPlaying = true
+        t.onLastSenderGone()
+        assertTrue(hlsPlaying)
+        LicenseGate.access = Access.OFFER
+        t.onSenderAsks()
+        t.hlsReady()
+        LicenseGate.access = Access.UNLOCKED
+        t.onLastSenderGone()
+        assertTrue("subscribed during the free transfer: plays on", hlsPlaying)
+        assertEquals(0, freeEnds)
+    }
+
+    /** A sender that came back in the meantime keeps the running transfer and its video. */
+    @Test
+    fun aSenderThatCameBackKeepsTheVideo() {
+        val t = session(FreeTrialTest.MemoryStore())
+        t.onSenderAsks()
+        hlsPlaying = true
+        t.onLastSenderGone { false }
+        assertTrue(hlsPlaying)
+        assertEquals(0, freeEnds)
+    }
 
     @Test
     fun threeFreeTransfersThenTheFourthIsRefused() {

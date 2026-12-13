@@ -119,3 +119,68 @@ Alle 12 Sprachen passen auf eine Zeile. Kein Probe-Text und keine Probe-View ver
 - **Bekannte Grenzfälle:**
   - Ein Sender, der 15 Minuten verbindet, ohne je Bild zu liefern, bekommt am Ende den Hinweis „15 Minuten vorbei“, verbraucht aber keine Probe.
   - Die 15 Minuten laufen ab dem SETUP, nicht ab dem ersten Bild. Das ist die strengere Wahl.
+
+## Nacharbeit (Prüfbericht 84e2400)
+
+Grundlage: `docs/pruefbericht-gratisprobe-84e2400.md` auf Zweig `pruefbericht/gratisprobe-84e2400`, Urteil NACHARBEIT.
+
+### Befund 1 und 2: HLS läuft nach Senderabbruch weiter
+
+- **Befund 1:** Sender bricht ab, bevor der HLS-Player bereit ist. Die Probe endet ungezählt, der Player puffert weiter, wird bereit und spielt ohne Zählung und ohne Zeitlimit.
+- **Befund 2 (Altlast 0.1.8):** Spielt der Player schon, endet die Probe beim Senderabbruch ebenso, der Player läuft ohne Zeitlimit weiter.
+- **Ursache:** `onConnectionDestroy` beendet die Probe (`onLastSenderGone`), stoppt aber den HLS-Player nicht. Der native Stopp bei `HLS_CONN_CLOSED` greift nur, wenn der Player bereit und pausiert ist.
+- **Fix:** Neue Aktion `FreeTrialSession.Actions.freeEnded()`. `onLastSenderGone` ruft sie, wenn dabei eine Probe endet (gezählt oder nicht) und kein Abo besteht. Der Service stoppt darin `hls?.stop()`. Spiegeln ist an dieser Stelle schon gestoppt (`renderer.stopSession()` in `onConnectionDestroy`); `stopMirroring()` wird bewusst nicht gerufen, weil dessen `nativeDisconnect` einen gerade neu verbundenen Sender treffen könnte. `hls.stop()` und `hls.play()` laufen beide über `main.post`, ein `/play` eines zurückkehrenden Senders wird daher nicht vom Stopp überholt.
+- **Grundsatz jetzt vollständig:** Endet eine Probe für einen Nicht-Abonnenten, läuft nichts weiter. Zeitlimit (`timeUp`) und Zählfehler (`countFailed`) stoppten HLS und Spiegeln schon, Senderabbruch jetzt auch.
+- **Abonnenten:** unberührt. Mit Abo beim SETUP läuft keine Probe, `end` liefert false. Abo während der Probe: `subscribed()` ist true, kein Stopp. Ein Sender, der vor dem Ende wieder da ist (`stillGone` false), behält Probe und Video.
+- **Abwärtskompatibilität:** kein neuer Speicherschlüssel, `compat-contract.txt` unverändert, Zählerstände bleiben.
+
+### Befund 3: alter Player zählt die nächste Probe
+
+Erledigt sich mit dem Fix: der alte Player ist gestoppt und meldet kein `ready` mehr.
+
+### Tests (FreeTrialSessionTest, Fake-Player: `freeEnded` stoppt ihn, `ready` zählt nur, solange er läuft)
+
+| Test | Befund |
+|---|---|
+| `anHlsVideoThatIsNotReadyWhenTheSenderLeavesIsStopped` | 1 |
+| `aPlayingHlsVideoStopsWithItsSender` | 2 |
+| `theOldPlayerDoesNotCountTheNextTransfer` | 3 |
+| `aSubscriberIsNotStoppedWhenTheSenderLeaves` | Abonnenten |
+| `aSenderThatCameBackKeepsTheVideo` | Rückkehrer |
+
+Dazu Pin in `GuardsExistTest.freeTrialIsWiredIntoTheService`: `freeEnded` im Service enthält `hls?.stop()`.
+
+JVM-Hilfsprojekt wie im Prüfbericht (Gradle 8.14, Kotlin 2.1.0, JUnit 4.13.2; Hauptquellen `core/`, Tests `core/`, `res/` ohne die zwei Robolectric-Dateien, `nativecode/`, Testressourcen, Arbeitsverzeichnis `receiver/`):
+
+| Stand | Tests | grün | rot |
+|---|---|---|---|
+| 84e2400 | 270 | 265 | 5 |
+| Nacharbeit | 275 | 270 | 5 |
+
+Die 5 roten sind in beiden Ständen dieselben Umgebungsfehler wie im Prüfbericht: `BuildReleaseScriptTest` (2, `GIT_CONFIG_*`/`GIT_ASKPASS` der Sandbox), `EntitlementCacheTest.failedWriteReportsFalseAndKeepsTheOldFile` (root), `NativeHostTest` (`airrelay.hostNative` fehlt), `GuardsExistTest.gplOnlyPartsStayOutOfTheLibrary` (Native-Quellen fehlen).
+
+### Gegenproben
+
+**N1, Stand 84e2400 mit den neuen Tests.** Produktcode von 84e2400, nur die leere Methode `freeEnded()` im Interface ergänzt, damit der Fake übersetzt (kein Aufruf). Ergebnis 275 Tests, 9 rot, davon 4 neu:
+
+```
+GuardsExistTest.freeTrialIsWiredIntoTheService :: a free transfer that ends with its sender leaves the HLS player running (Befund 1/2)
+FreeTrialSessionTest.anHlsVideoThatIsNotReadyWhenTheSenderLeavesIsStopped :: an uncounted free transfer ended, the player must not run on
+FreeTrialSessionTest.aPlayingHlsVideoStopsWithItsSender :: the free transfer is over, so is its video
+FreeTrialSessionTest.theOldPlayerDoesNotCountTheNextTransfer :: the next transfer waits for its own picture expected:<1> but was:<2>
+```
+
+Danach mit Fix: alle vier grün.
+
+**N2, Abo-Prüfung herausgenommen** (`if (!LicenseGate.subscribed())` zu `if (true)`): 6 rot, neu rot `aSubscriberIsNotStoppedWhenTheSenderLeaves :: subscribed during the free transfer: plays on`. Danach zurückgesetzt, wieder 5 rot.
+
+### Befund 4 und 5: stehen gelassen
+
+- **Befund 4 (Ton beim Spiegeln ohne Bild zählt nicht):** Nur bei Decoderfehler. Das 15-Minuten-Limit greift, danach Sperrbildschirm, und jetzt stoppt auch der Senderabbruch alles. Ton mit `usingScreen` zu zählen hieße, beim Spiegeln vor dem ersten Bild zu zählen, und verstieße gegen „Zählung erst bei Bild“. Kein Gratis-Weg, keine Änderung.
+- **Befund 5 (TrialTextWidthTest unscharf):** Testgenauigkeit, kein Produktfehler. Bei 464 von 500 dp deckt der Aufschlag die Medium-Schrift ab, die verbindliche Prüfung bleibt ScreenFitTest (Robolectric). Keine Änderung.
+
+### Nicht geprüft
+
+- Echter Fire-TV-Stick, insbesondere Abbruch während HLS-Puffern (Flugmodus, WLAN aus) und ob danach kein Ton oder Bild mehr kommt.
+- `ReceiverService.kt` nicht kompiliert (kein Android-SDK), nur per Quelltext-Pin geprüft. AGP-Build, lint, Robolectric, Native-Tests liefen nicht.
+- Reihenfolge `hls.stop()` vor `hls.play()` eines sofort zurückkehrenden Senders ist aus dem Code (beide `main.post`) abgeleitet, nicht beobachtet.

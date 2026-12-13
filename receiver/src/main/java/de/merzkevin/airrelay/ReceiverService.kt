@@ -467,6 +467,15 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
                 bringToFront(FrontReason.SENDER_REFUSED)
             }
         }
+
+        /** UxPlay thread (the last sender's end). The player posts to the main thread in order,
+         *  so a /play of a sender that comes back afterwards is not stopped. Mirroring stopped
+         *  already in onConnectionDestroy (renderer.stopSession), without nativeDisconnect, which
+         *  could hit a sender that reconnects. GuardsExistTest pins it. */
+        override fun freeEnded() {
+            Log.i(TAG, "free transfer ended with its last sender, video stopped")
+            hls?.stop()
+        }
     }
 
     /** A picture or sound arrived: today counts as a day with a successful transfer

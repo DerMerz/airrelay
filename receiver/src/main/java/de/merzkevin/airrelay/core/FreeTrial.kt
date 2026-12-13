@@ -256,6 +256,9 @@ class FreeTrialSession(
         fun timeUp()
         /** The free transfer could not be counted ([onMediaArrived]): end it, show the lock screen. */
         fun countFailed()
+        /** The last sender is gone and with it a free transfer of a non-subscriber, counted or
+         *  not: nothing may play on (an HLS player that is still buffering or playing). */
+        fun freeEnded()
     }
 
     private val lock = Any()
@@ -341,11 +344,16 @@ class FreeTrialSession(
      * under the lock: a sender that comes back at once finds no running transfer, so its
      * transfer is counted and limited to 15 minutes again (Prüfer N6). [stillGone] is asked
      * under the lock: a sender that connected in the meantime (another UxPlay thread) and was
-     * let in by the running transfer keeps it, with the limit it already has.
+     * let in by the running transfer keeps it, with the limit it already has. Without a
+     * subscription the playback stops with it ([Actions.freeEnded]): an HLS player that outlives
+     * its sender would run uncounted and without a limit (Prüfbericht 84e2400, Befund 1 und 2).
      */
     fun onLastSenderGone(stillGone: () -> Boolean = { true }) {
         if (end(null, null, stillGone)) {
             actions.changed()
+            if (!LicenseGate.subscribed()) {
+                actions.freeEnded()
+            }
         }
     }
 

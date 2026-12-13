@@ -125,6 +125,8 @@ class GuardsExistTest {
         assertTrue("HLS video no longer counts", hlsReady.contains("if (ready) {\n            trial.onMediaArrived()"))
         assertEquals("counted somewhere else too", 3, Regex("trial\\.onMediaArrived\\(\\)").findAll(svc).count())
         assertFalse("counted before the picture", request.contains("onMediaArrived"))
+        val freeEnded = svc.substringAfter("override fun freeEnded() {", "").substringBefore("\n        }\n")
+        assertTrue("a free transfer that ends with its sender leaves the HLS player running (Befund 1/2)", freeEnded.contains("hls?.stop()"))
         val countFailed = svc.substringAfter("override fun countFailed() {").substringBefore("\n        }\n")
         for (call in listOf("hls?.stop()", "stopMirroring()", "bringToFront(FrontReason.SENDER_REFUSED)")) {
             assertTrue("countFailed lost $call", countFailed.contains(call))
