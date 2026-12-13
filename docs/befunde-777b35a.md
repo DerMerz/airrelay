@@ -24,3 +24,17 @@ Basis: 777b35a (Zweig claude/firetv-free-trial-transfers-7sngkq, Version 0.1.9).
 - Kein Testlauf, kein Kompilieren, kein lint: die Cloud hat kein Android-SDK. Beide Gegenproben und der grüne Lauf stehen für den Mac-Lauf aus.
 - Ob ein heute vorhandener Text durch die strengere Knopf-Formel neu rot wird, ist ohne Messung offen. Falls ja, ist das ein echter Befund am Text oder Layout, kein Grund, die Formel zurückzunehmen.
 - Bezahlte APIs: 0 Aufrufe. Keine Schlüssel berührt.
+
+## Mac-Lauf 13.12.2026 (eb460fd und fe3738d)
+
+Protokolle liegen außerhalb des Repos (Scratch des Engineers); hier die Zahlen zum Wiederholen.
+
+- eb460fd, `clean` plus `testPlayDebugUnitTest testAmazonDebugUnitTest testAmazonReleaseUnitTest lintAmazonDebug lintPlayDebug lintAmazonRelease`: playDebug 386 Tests 0 rot, amazonDebug 335/0, amazonRelease 335/0 (je 1 übersprungen). lint 0 Fehler in allen drei. Die 12 roten amazonDebug-Tests von 777b35a kamen nur mit `-PairrelayIdSuffix=.dev`; ohne Suffix ist amazonDebug grün.
+- Gegenproben auf eb460fd: Attribut weg rot (tvManifestIsInPlace), langer Standardtext rot (505 dp), Knopf-Polster 20 auf 120 dp rot (545 dp mit Knopf). Alte Knopf-Formel zurück blieb GRÜN: die Formel war nicht festgelegt.
+- fe3738d schließt das: `aloneDp`/`withButtonDp` sind die eine Stelle der Rechnung, `theSafetyFactorScalesTextsNotPaddings` nagelt Festwerte fest, `aTooLongButtonIsCaught` prüft den Pfad mit Knopf, `tvManifestIsInPlace` prüft den Typ am Element von ReceiverService und die Berechtigung FOREGROUND_SERVICE_CONNECTED_DEVICE.
+- fe3738d, derselbe volle Lauf: playDebug 388/0, amazonDebug 337/0, amazonRelease 337/0 (je 1 übersprungen), lint 0 Fehler.
+- Gegenproben auf fe3738d, jede rot und zurückgebaut: alte Formel in `withButtonDp` (399 erwartet, 391,70 gemessen); Knopftext aus der Summe (aTooLongButtonIsCaught und Festwerttest rot); Berechtigung entfernt; Typ von ReceiverService zu PurchasingService verschoben, die Zeichenkette steht weiter im Manifest (rot über die Eingrenzung aufs Element).
+- lint ist für diesen Verlust KEIN Wächter: Ohne das Attribut meldet lintAmazonRelease 0 Fehler (die Baseline-Einträge ForegroundServiceType bleiben dort unpassend), lintPlayDebug filtert mit und ohne Attribut gleich 8 Fehler über die Baseline. Wächter ist allein der Unit-Test: mit entferntem Attribut scheitert `assembleAmazonRelease` an `testAmazonReleaseUnitTest`, `packageAmazonRelease` läuft nicht, es entsteht kein APK.
+- Zusammengeführte Manifeste (amazonDebug, amazonRelease, playDebug) und das Release-APK tragen am ReceiverService-Element `foregroundServiceType="connectedDevice"` und die Berechtigung.
+- Release-APK fe3738d (amazonRelease, Upload-Key): versionCode 10, versionName 0.1.9, targetSdk 36, Signatur v2, Zertifikat SHA-256 9b305bbdfdaba06171cdfb7c8082ff14cfac50a9598f42bd4ea621dec7e449c8 (gleich `UPLOAD_CERT_SHA256` in tools/build_release.sh). Kein Store-Bau: der kommt nur über build_release.sh vom öffentlichen Tag.
+- Vertrag: Tree-Hash von `receiver/contract` in v0.1.8, 777b35a, eb460fd und fe3738d gleich 092536795135e48499d92762ebfd5d254197cdbd; `compat-contract.txt` gleich `released/compat-contract-0.1.8.txt`.
