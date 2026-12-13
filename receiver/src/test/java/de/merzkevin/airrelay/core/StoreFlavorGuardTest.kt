@@ -82,6 +82,7 @@ class StoreFlavorGuardTest {
         assertTrue(m.contains("android:banner=\"@drawable/banner\""))
         assertTrue(m.contains("<category android:name=\"android.intent.category.LEANBACK_LAUNCHER\" />"))
         assertTrue(m.contains("<uses-feature android:name=\"android.hardware.touchscreen\" android:required=\"false\" />"))
+        assertTrue("startForeground fails on Android 14+ without it", m.contains("android:foregroundServiceType=\"connectedDevice\""))
         assertTrue(m.contains("<uses-feature android:name=\"android.software.leanback\""))
         assertTrue(File(moduleDir, "src/main/res/drawable-xhdpi/banner.png").exists())
         assertTrue("16 KB pages", gradle.contains("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"))

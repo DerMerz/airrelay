@@ -69,7 +69,7 @@ class TrialTextWidthTest {
         }
         val w = paint.measureText(text).toDouble()
         assertTrue("nothing measured for \"$text\"", text.isBlank() || w > 0.0)
-        return w / 100.0 * sizeSp * SAFETY
+        return w / 100.0 * sizeSp
     }
 
     private fun styleBlock(name: String): String {
@@ -109,13 +109,14 @@ class TrialTextWidthTest {
             val t = texts(locale)
             val forms = t.filterKeys { StringRes.base(it) == "trial_remaining" }.values
             assertTrue("$locale: no counter text", forms.isNotEmpty())
-            val buttonDp = widthDp(t.getValue("trial_continue"), buttonSp, buttonPaint) + buttonPad
+            val buttonText = widthDp(t.getValue("trial_continue"), buttonSp, buttonPaint)
             for (form in forms) {
                 for (n in 1..3) {
                     val text = form.replace("%d", n.toString())
-                    val alone = widthDp(text, counterSp) + counterPad
+                    val counterText = widthDp(text, counterSp)
+                    val alone = counterText * SAFETY + counterPad
                     // the button only shows while free transfers are left after a time-up
-                    val withButton = (alone + buttonDp) / SAFETY * SAFETY_WITH_BUTTON
+                    val withButton = (counterText + buttonText) * SAFETY_WITH_BUTTON + counterPad + buttonPad
                     if (alone > column || withButton > column) {
                         tooWide += "$locale \"$text\": ${alone.toInt()} dp, with button ${withButton.toInt()} dp > $column dp"
                     }
@@ -148,7 +149,7 @@ class TrialTextWidthTest {
     @Test
     fun aTooLongCounterIsCaught() {
         val long = "Il vous reste encore %d diffusions gratuites sur ce téléviseur".replace("%d", "3")
-        assertTrue(widthDp(long, 16) + 32 > columnDp())
+        assertTrue(widthDp(long, 16) * SAFETY + 32 > columnDp())
     }
 
     companion object {
