@@ -17,11 +17,18 @@ import de.merzkevin.airrelay.core.UsagePrefs
 class UsageStore(context: Context) : KeyValueStore {
     private val prefs = context.applicationContext.getSharedPreferences(UsagePrefs.FILE, Context.MODE_PRIVATE)
 
-    override fun getInt(key: String, default: Int): Int = prefs.getInt(key, default)
+    override fun getInt(key: String, default: Int): Int = orDefault(default) { prefs.getInt(key, default) }
 
-    override fun getLong(key: String, default: Long): Long = prefs.getLong(key, default)
+    override fun getLong(key: String, default: Long): Long = orDefault(default) { prefs.getLong(key, default) }
 
-    override fun getBoolean(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
+    override fun getBoolean(key: String, default: Boolean): Boolean = orDefault(default) { prefs.getBoolean(key, default) }
+
+    /** A value of another type under the key (damaged file) reads as missing. */
+    private inline fun <T> orDefault(default: T, read: () -> T): T = try {
+        read()
+    } catch (e: ClassCastException) {
+        default
+    }
 
     override fun contains(key: String): Boolean = prefs.contains(key)
 

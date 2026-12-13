@@ -116,6 +116,19 @@ class GuardsExistTest {
             assertTrue("timeUp lost $call", timeUp.contains(call))
         }
         assertTrue(svc.contains("trial.load()"))
+        // 13.12.: counted only when picture or sound arrives, at exactly these three places
+        val frame = svc.substringAfter("override fun onFirstFrameRendered() {").substringBefore("\n    }\n")
+        assertTrue("the first picture no longer counts", frame.contains("trial.onMediaArrived()"))
+        val sound = svc.substringAfter("override fun onAudioFormat(").substringBefore("\n    }\n").substringAfter("if (!usingScreen) {")
+        assertTrue("sound-only no longer counts", sound.contains("trial.onMediaArrived()"))
+        val hlsReady = svc.substringAfter("HlsVideo.Reporter { position, duration, rate, ready ->").substringBefore("\n    }\n")
+        assertTrue("HLS video no longer counts", hlsReady.contains("if (ready) {\n            trial.onMediaArrived()"))
+        assertEquals("counted somewhere else too", 3, Regex("trial\\.onMediaArrived\\(\\)").findAll(svc).count())
+        assertFalse("counted before the picture", request.contains("onMediaArrived"))
+        val countFailed = svc.substringAfter("override fun countFailed() {").substringBefore("\n        }\n")
+        for (call in listOf("hls?.stop()", "stopMirroring()", "bringToFront(FrontReason.SENDER_REFUSED)")) {
+            assertTrue("countFailed lost $call", countFailed.contains(call))
+        }
         // Befund 3: the button on the lock screen reaches the session
         assertTrue(svc.contains("fun continueFreeTrial() = trial.continueFree()"))
         val main = File(moduleDir, "src/main/java/de/merzkevin/airrelay/MainActivity.kt").readText()

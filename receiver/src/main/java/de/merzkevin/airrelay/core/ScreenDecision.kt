@@ -120,6 +120,7 @@ object LicenseGate {
 
     /** The decision at a sender's first SETUP: a subscription ([Access.UNLOCKED], in the test
      *  package every sender) or a running free transfer lets it in. A free transfer is started
-     *  (and counted) before this is asked. */
+     *  before this is asked and counted once picture or sound arrives
+     *  ([FreeTrialSession.onMediaArrived]). */
     fun admitsSender(): Boolean = subscribed() || freeSinceMs >= 0
 }

@@ -24,12 +24,20 @@ class FreeTrialSessionTest {
     private var changed = 0
     private var warned = 0
     private var timeUps = 0
+    private var countFails = 0
 
     private val timer = FreeTrialSession.Timer { delayMs, run -> due += (now + delayMs) to run }
     private val actions = object : FreeTrialSession.Actions {
         override fun changed() { changed++ }
         override fun warn() { warned++ }
         override fun timeUp() { timeUps++ }
+        override fun countFailed() { countFails++ }
+    }
+
+    /** A sender asks and, if it is let in, its first picture arrives (the transfer really runs). */
+    private fun FreeTrialSession.senderWithPicture() {
+        onSenderAsks()
+        onMediaArrived()
     }
 
     /** Moves the clock forward, running every tick that falls due on the way, in order. */
@@ -74,7 +82,7 @@ class FreeTrialSessionTest {
         for (i in 1..3) {
             assertEquals("between transfers: lock screen with the offer (N5)", Entitlement.LOCKED, LicenseGate.current())
             assertFalse(LicenseGate.admitsSender())
-            t.onSenderAsks()
+            t.senderWithPicture()
             assertTrue("free transfer $i lets the sender in", LicenseGate.admitsSender())
             assertEquals(Entitlement.UNLOCKED, LicenseGate.current())
             assertEquals(i, LicenseGate.trialUsed)
@@ -84,7 +92,7 @@ class FreeTrialSessionTest {
             assertFalse(LicenseGate.admitsSender())
             assertEquals(null, LicenseGate.trialLock)
         }
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertFalse("the fourth sender is refused", LicenseGate.admitsSender())
         assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
         assertEquals(3, disk.ints[UsagePrefs.KEY_TRIAL_USED])
@@ -94,7 +102,7 @@ class FreeTrialSessionTest {
     @Test
     fun aFreeTransferWarnsAfterFourteenMinutesAndEndsAfterFifteen() {
         val t = session(FreeTrialTest.MemoryStore())
-        t.onSenderAsks()
+        t.senderWithPicture()
         advance(14 * min - 1)
         assertEquals(0, warned)
         advance(FreeTrialRules.TICK_MS)
@@ -117,13 +125,13 @@ class FreeTrialSessionTest {
     @Test
     fun theNextFreeTransferClearsTheLockReason() {
         val t = session(FreeTrialTest.MemoryStore())
-        t.onSenderAsks()
+        t.senderWithPicture()
         advance(15 * min + FreeTrialRules.TICK_MS)
         assertEquals(TrialDecision.TIME_UP, LicenseGate.trialLock)
         t.onLastSenderGone()
         t.continueFree()
         assertEquals(null, LicenseGate.trialLock)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertTrue(LicenseGate.admitsSender())
         assertEquals(null, LicenseGate.trialLock)
         assertEquals(2, LicenseGate.trialUsed)
@@ -133,7 +141,7 @@ class FreeTrialSessionTest {
 
     private fun timedOut(disk: FreeTrialTest.MemoryStore): FreeTrialSession {
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         advance(15 * min + FreeTrialRules.TICK_MS)
         assertEquals(1, timeUps)
         assertEquals(TrialDecision.TIME_UP, LicenseGate.trialLock)
@@ -151,7 +159,7 @@ class FreeTrialSessionTest {
         var held = 0
         while (now + 10_000 < timeUpAt + FreeTrialRules.RECONNECT_QUIET_MS) {
             advance(10_000)
-            t.onSenderAsks()
+            t.senderWithPicture()
             held++
             assertFalse("request $held is held", LicenseGate.admitsSender())
             assertEquals("request $held counts nothing", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
@@ -164,13 +172,13 @@ class FreeTrialSessionTest {
         assertEquals("a held request changes nothing on screen by itself", changedBefore, changed)
         // the last moment of the 5 minutes, counted from the time-up: still held
         advance(timeUpAt + FreeTrialRules.RECONNECT_QUIET_MS - 1 - now)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertFalse("1 ms before the end of the quiet time: held", LicenseGate.admitsSender())
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         // Nachprüfung 10.12., Befund 3: the held requests never extend the hold. 5 minutes after
         // the time-up the next request starts the next free transfer, although the iPhone never paused
         advance(1)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertTrue("the hold ends 5 minutes after the time-up", LicenseGate.admitsSender())
         assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         assertEquals(null, LicenseGate.trialLock)
@@ -189,7 +197,7 @@ class FreeTrialSessionTest {
             var admittedAt = -1L
             while (now < timeUpAt + 60 * min) {
                 advance(gap)
-                t.onSenderAsks()
+                t.senderWithPicture()
                 if (LicenseGate.admitsSender()) {
                     admittedAt = now
                     break
@@ -208,14 +216,14 @@ class FreeTrialSessionTest {
         val disk = FreeTrialTest.MemoryStore()
         val t = timedOut(disk)
         advance(FreeTrialRules.RECONNECT_QUIET_MS - FreeTrialRules.TICK_MS - 1)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertFalse("just inside the quiet time: held", LicenseGate.admitsSender())
         noSubscription()
         timeUps = 0
         val disk2 = FreeTrialTest.MemoryStore()
         val t2 = timedOut(disk2)
         advance(FreeTrialRules.RECONNECT_QUIET_MS)
-        t2.onSenderAsks()
+        t2.senderWithPicture()
         assertTrue("the quiet time is over: the next free transfer starts", LicenseGate.admitsSender())
         assertEquals(2, disk2.ints[UsagePrefs.KEY_TRIAL_USED])
     }
@@ -225,7 +233,7 @@ class FreeTrialSessionTest {
         val disk = FreeTrialTest.MemoryStore()
         val t = timedOut(disk)
         advance(10_000)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertFalse(LicenseGate.admitsSender())
         val changedBefore = changed
         t.continueFree()
@@ -233,7 +241,7 @@ class FreeTrialSessionTest {
         assertEquals("the reason goes", null, LicenseGate.trialLock)
         assertEquals("nothing counted by the button itself", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         advance(3_000)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertTrue("the iPhone's next request starts it", LicenseGate.admitsSender())
         assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         assertEquals(now, LicenseGate.freeSinceMs)
@@ -241,7 +249,7 @@ class FreeTrialSessionTest {
         advance(15 * min + FreeTrialRules.TICK_MS)
         assertEquals(2, timeUps)
         advance(10_000)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertFalse(LicenseGate.admitsSender())
         assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
     }
@@ -252,7 +260,7 @@ class FreeTrialSessionTest {
         val t = session(disk)
         t.continueFree()
         assertEquals("fresh: nothing", 0, changed)
-        t.onSenderAsks()
+        t.senderWithPicture()
         val c1 = changed
         t.continueFree()
         assertEquals("while a transfer runs: nothing", c1, changed)
@@ -266,13 +274,13 @@ class FreeTrialSessionTest {
         noSubscription()
         val used = FreeTrialTest.MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = FreeTrialRules.FREE_TRANSFERS }
         val t3 = session(used)
-        t3.onSenderAsks()
+        t3.senderWithPicture()
         assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
         val c3 = changed
         t3.continueFree()
         assertEquals(c3, changed)
         assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
-        t3.onSenderAsks()
+        t3.senderWithPicture()
         assertFalse(LicenseGate.admitsSender())
         assertEquals(FreeTrialRules.FREE_TRANSFERS, used.ints[UsagePrefs.KEY_TRIAL_USED])
     }
@@ -283,7 +291,7 @@ class FreeTrialSessionTest {
         val t = timedOut(disk)
         LicenseGate.access = Access.UNLOCKED
         advance(10_000)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertTrue("bought on the lock screen: the iPhone gets in at once", LicenseGate.admitsSender())
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
     }
@@ -293,12 +301,12 @@ class FreeTrialSessionTest {
     fun afterTheLastFreeTransferRanOutTheReconnectIsRefusedAsBefore() {
         val disk = FreeTrialTest.MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = 2 }
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertEquals(3, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         advance(15 * min + FreeTrialRules.TICK_MS)
         assertEquals(TrialDecision.TIME_UP, LicenseGate.trialLock)
         advance(10_000)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertFalse(LicenseGate.admitsSender())
         assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
         assertEquals(3, disk.ints[UsagePrefs.KEY_TRIAL_USED])
@@ -315,7 +323,7 @@ class FreeTrialSessionTest {
         noSubscription()
         val t = session(disk)
         advance(10_000)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertTrue(LicenseGate.admitsSender())
         assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
     }
@@ -344,7 +352,7 @@ class FreeTrialSessionTest {
             sub()
             val disk = FreeTrialTest.MemoryStore()
             val t = session(disk)
-            t.onSenderAsks()
+            t.senderWithPicture()
             assertTrue(LicenseGate.admitsSender())
             assertEquals(null, disk.ints[UsagePrefs.KEY_TRIAL_USED])
             assertTrue("no timer for a subscriber", due.isEmpty())
@@ -358,7 +366,7 @@ class FreeTrialSessionTest {
         LicenseGate.access = Access.CHECKING
         val disk = FreeTrialTest.MemoryStore()
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         LicenseGate.access = Access.UNLOCKED
         advance(FreeTrialRules.TICK_MS)
@@ -369,7 +377,7 @@ class FreeTrialSessionTest {
         assertEquals(0, timeUps)
         // and also when the sender is gone before the next tick
         LicenseGate.access = Access.CHECKING
-        t.onSenderAsks()
+        t.senderWithPicture()
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         LicenseGate.access = Access.UNLOCKED
         t.onLastSenderGone()
@@ -380,7 +388,7 @@ class FreeTrialSessionTest {
     fun aTransferThatEndsWithoutSubscriptionStaysCounted() {
         val disk = FreeTrialTest.MemoryStore()
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         t.onLastSenderGone()
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         assertEquals(1, LicenseGate.trialUsed)
@@ -390,16 +398,16 @@ class FreeTrialSessionTest {
     fun theCounterSurvivesARestart() {
         val disk = FreeTrialTest.MemoryStore()
         // each noSubscription() is a new process: LicenseGate starts closed, the counter is on disk
-        session(disk).onSenderAsks()
+        session(disk).senderWithPicture()
         noSubscription()
-        session(disk).onSenderAsks()
+        session(disk).senderWithPicture()
         noSubscription()
         val t = session(disk)
         assertEquals(2, LicenseGate.trialUsed)
-        t.onSenderAsks()
+        t.senderWithPicture()
         t.onLastSenderGone()
         noSubscription()
-        session(disk).onSenderAsks()
+        session(disk).senderWithPicture()
         assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
         assertFalse(LicenseGate.admitsSender())
     }
@@ -408,9 +416,9 @@ class FreeTrialSessionTest {
     fun aSecondConnectionDuringAFreeTransferIsNotCounted() {
         val disk = FreeTrialTest.MemoryStore()
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         advance(5 * min)
-        t.onSenderAsks() // mirroring to video: a second connection while the first is open
+        t.senderWithPicture() // mirroring to video: a second connection while the first is open
         assertTrue(LicenseGate.admitsSender())
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         advance(10 * min + FreeTrialRules.TICK_MS)
@@ -425,10 +433,10 @@ class FreeTrialSessionTest {
     fun aSenderThatComesBackAtOnceStartsANewCountedTransfer() {
         val disk = FreeTrialTest.MemoryStore()
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         advance(10 * min)
         t.onLastSenderGone()
-        t.onSenderAsks() // nothing of the timer ran in between
+        t.senderWithPicture() // nothing of the timer ran in between
         assertEquals("counted", 2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
         assertEquals("its 15 minutes start now", now, LicenseGate.freeSinceMs)
         advance(15 * min - FreeTrialRules.TICK_MS - 1)
@@ -443,9 +451,9 @@ class FreeTrialSessionTest {
     fun aSenderThatCameInBeforeTheOldEndKeepsTheRunningTransfer() {
         val disk = FreeTrialTest.MemoryStore()
         val t = session(disk)
-        t.onSenderAsks()
+        t.senderWithPicture()
         advance(10 * min)
-        t.onSenderAsks()
+        t.senderWithPicture()
         t.onLastSenderGone { false }
         assertTrue(LicenseGate.admitsSender())
         assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
@@ -453,13 +461,127 @@ class FreeTrialSessionTest {
         assertEquals("still limited to 15 minutes from the first start", 1, timeUps)
     }
 
+    /** A count that cannot be stored ends the transfer at its first picture: nothing runs uncounted. */
     @Test
-    fun aFailedWriteStartsNothing() {
-        val t = session(FreeTrialTest.MemoryStore(failWrites = true))
+    fun aFailedWriteEndsTheTransferAtThePicture() {
+        val disk = FreeTrialTest.MemoryStore(failWrites = true)
+        val t = session(disk)
         t.onSenderAsks()
+        assertTrue(LicenseGate.admitsSender())
+        t.onMediaArrived()
+        assertEquals("stopped once", 1, countFails)
         assertFalse(LicenseGate.admitsSender())
-        assertTrue(due.isEmpty())
-        assertEquals(0, changed)
+        assertEquals(-1L, LicenseGate.freeSinceMs)
+        assertEquals(0, LicenseGate.trialUsed)
+        assertFalse(disk.contains(UsagePrefs.KEY_TRIAL_USED))
+        advance(20 * min)
+        assertEquals("its ticks do nothing", 0, timeUps)
+    }
+
+    // ---- T-AIRRELAY-GRATISPROBE 13.12.: counted only when picture or sound arrives ----
+
+    @Test
+    fun aConnectionThatBreaksOffBeforeThePictureCountsNothing() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = session(disk)
+        repeat(5) {
+            t.onSenderAsks()
+            assertTrue("the sender is let in to try", LicenseGate.admitsSender())
+            advance(20_000)
+            t.onLastSenderGone()
+        }
+        assertEquals(null, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        assertEquals(0, LicenseGate.trialUsed)
+        assertEquals(3, freeTransfersLeft(LicenseGate.trialUsed))
+        assertEquals(0, countFails)
+    }
+
+    @Test
+    fun thePictureCountsOncePerTransfer() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = session(disk)
+        t.onSenderAsks()
+        assertEquals(null, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        val c = changed
+        t.onMediaArrived()
+        assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        assertEquals(1, LicenseGate.trialUsed)
+        assertEquals("the counter on screen is redrawn", c + 1, changed)
+        repeat(4) { t.onMediaArrived() } // first frame after a pause, sound, HLS ready
+        t.onSenderAsks() // second connection of the same iPhone
+        t.onMediaArrived()
+        assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        t.onLastSenderGone()
+        t.onMediaArrived() // a late frame after the end
+        assertEquals(1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    /** The 15 minutes run from the sender's start, not from the picture. */
+    @Test
+    fun theLimitRunsFromTheStartNotFromThePicture() {
+        val t = session(FreeTrialTest.MemoryStore())
+        t.onSenderAsks()
+        advance(2 * min)
+        t.onMediaArrived()
+        advance(13 * min + FreeTrialRules.TICK_MS)
+        assertEquals(1, timeUps)
+    }
+
+    /** 0..4 free transfers used (4: an out-of-range value on disk): what the next sender gets. */
+    @Test
+    fun zeroToFourUsedTransfers() {
+        for (used in 0..4) {
+            noSubscription()
+            val disk = FreeTrialTest.MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = used }
+            val t = session(disk)
+            assertEquals("$used used", minOf(used, 3), LicenseGate.trialUsed)
+            assertEquals(maxOf(3 - used, 0), freeTransfersLeft(LicenseGate.trialUsed))
+            t.senderWithPicture()
+            if (used < 3) {
+                assertTrue("$used used: let in", LicenseGate.admitsSender())
+                assertEquals(used + 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+                assertEquals(null, LicenseGate.trialLock)
+            } else {
+                assertFalse("$used used: refused", LicenseGate.admitsSender())
+                assertEquals(TrialDecision.USED_UP, LicenseGate.trialLock)
+                assertEquals(Entitlement.LOCKED, LicenseGate.current())
+                assertEquals(used, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+            }
+        }
+    }
+
+    /** A subscription that ends after the trial: the free transfers left before it are still there, none more. */
+    @Test
+    fun aSubscriptionThatEndsLeavesTheFreeTransfersThatWereLeft() {
+        val disk = FreeTrialTest.MemoryStore()
+        val t = session(disk)
+        t.senderWithPicture()
+        t.onLastSenderGone()
+        LicenseGate.access = Access.UNLOCKED
+        repeat(5) {
+            t.senderWithPicture()
+            assertTrue(LicenseGate.admitsSender())
+            t.onLastSenderGone()
+        }
+        assertEquals("subscribed transfers count nothing", 1, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+        LicenseGate.access = Access.OFFER
+        assertEquals(Entitlement.LOCKED, LicenseGate.current())
+        assertEquals(2, freeTransfersLeft(LicenseGate.trialUsed))
+        t.senderWithPicture()
+        assertTrue(LicenseGate.admitsSender())
+        assertEquals(2, disk.ints[UsagePrefs.KEY_TRIAL_USED])
+    }
+
+    /** Free transfers running when the subscription arrives are not counted at the picture. */
+    @Test
+    fun aSubscriptionBeforeThePictureCountsNothing() {
+        LicenseGate.access = Access.CHECKING
+        val disk = FreeTrialTest.MemoryStore()
+        val t = session(disk)
+        t.onSenderAsks()
+        LicenseGate.access = Access.UNLOCKED
+        t.onMediaArrived()
+        assertEquals(null, disk.ints[UsagePrefs.KEY_TRIAL_USED])
     }
 
     @Test

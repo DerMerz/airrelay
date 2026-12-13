@@ -6,6 +6,7 @@
 package de.merzkevin.airrelay
 
 import android.content.Context
+import de.merzkevin.airrelay.core.FreeTrialRules
 import de.merzkevin.airrelay.core.RatingState
 import de.merzkevin.airrelay.core.RatingStore
 import de.merzkevin.airrelay.core.TrialCounter
@@ -38,6 +39,21 @@ class UsageStoreTest {
         assertTrue(TrialCounter(UsageStore(app)).refundOne())
         assertEquals(0, TrialCounter(UsageStore(app)).used)
         assertEquals(0, raw.getInt(UsagePrefs.KEY_TRIAL_USED, -1))
+    }
+
+    /** A damaged counter (another type under the key, or out of range) reads as 0 or clamped, and the next count repairs it. */
+    @Test
+    fun aDamagedCounterReadsAsZeroAndIsRepaired() {
+        val app = RuntimeEnvironment.getApplication()
+        val raw = app.getSharedPreferences(UsagePrefs.FILE, Context.MODE_PRIVATE)
+        assertTrue(raw.edit().putString(UsagePrefs.KEY_TRIAL_USED, "kaputt").commit())
+        assertEquals(0, TrialCounter(UsageStore(app)).used)
+        assertTrue(TrialCounter(UsageStore(app)).countOne())
+        assertEquals(1, raw.getInt(UsagePrefs.KEY_TRIAL_USED, -1))
+        assertTrue(raw.edit().putInt(UsagePrefs.KEY_TRIAL_USED, -7).commit())
+        assertEquals(0, TrialCounter(UsageStore(app)).used)
+        assertTrue(raw.edit().putInt(UsagePrefs.KEY_TRIAL_USED, 99).commit())
+        assertEquals(FreeTrialRules.FREE_TRANSFERS, TrialCounter(UsageStore(app)).used)
     }
 
     /** Runs [block] while the SharedPreferences folder cannot be written (a full or broken disk). */

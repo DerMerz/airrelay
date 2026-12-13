@@ -17,7 +17,10 @@ import org.junit.Test
  */
 class FreeTrialTest {
 
-    private val times = linkedMapOf<String, Long?>("START" to null, "5m" to 5 * MIN, "14m30" to 14 * MIN + 30_000L, "16m" to 16 * MIN)
+    private val times = linkedMapOf<String, Long?>(
+        "START" to null, "5m" to 5 * MIN, "14m30" to 14 * MIN + 30_000L, "16m" to 16 * MIN,
+        "14m59" to 15 * MIN - 1_000L, "15m" to 15 * MIN, "15m01" to 15 * MIN + 1_000L,
+    )
 
     private data class Case(val subscribed: Boolean, val used: Int, val time: String)
 
@@ -66,6 +69,29 @@ class FreeTrialTest {
         assertFalse(mismatches { s, u, t -> trialDecision(s, u, t).let { if (it == TrialDecision.WARN) TrialDecision.FREE_RUNNING else it } }.isEmpty())
         // no time limit
         assertFalse(mismatches { s, u, t -> trialDecision(s, u, t).let { if (it == TrialDecision.TIME_UP) TrialDecision.FREE_RUNNING else it } }.isEmpty())
+        // ends one second late (15:00 still runs)
+        assertFalse(mismatches { s, u, t -> if (!s && t == 15 * MIN) TrialDecision.WARN else trialDecision(s, u, t) }.isEmpty())
+        // ends one second early (14:59 already over)
+        assertFalse(mismatches { s, u, t -> if (!s && t == 15 * MIN - 1_000L) TrialDecision.TIME_UP else trialDecision(s, u, t) }.isEmpty())
+    }
+
+    /** A missing, unreadable or out-of-range counter: missing and unreadable read 0, the rest is clamped to 0..3. */
+    @Test
+    fun aDamagedCounterIsReadAsZeroOrClamped() {
+        assertEquals(0, TrialCounter(MemoryStore()).used)
+        val broken = object : KeyValueStore by MemoryStore() {
+            override fun getInt(key: String, default: Int): Int = throw ClassCastException("java.lang.String cannot be cast to java.lang.Integer")
+        }
+        assertEquals("unreadable: 0 used, three free transfers", 0, TrialCounter(broken).used)
+        val expected = mapOf(-7 to 0, -1 to 0, 0 to 0, 2 to 2, 3 to 3, 4 to 3, 99 to 3, Int.MIN_VALUE to 0, Int.MAX_VALUE to 3)
+        for ((stored, used) in expected) {
+            val disk = MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = stored }
+            assertEquals("stored $stored", used, TrialCounter(disk).used)
+            assertEquals("stored $stored", 3 - used, freeTransfersLeft(TrialCounter(disk).used))
+        }
+        val negative = MemoryStore().also { it.ints[UsagePrefs.KEY_TRIAL_USED] = -7 }
+        assertTrue(TrialCounter(negative).countOne())
+        assertEquals("the next count repairs it", 1, negative.disk[UsagePrefs.KEY_TRIAL_USED])
     }
 
     @Test
@@ -188,7 +214,7 @@ class FreeTrialTest {
 
     companion object {
         const val MIN = 60_000L
-        /** 2 subscription states x 5 counter values x 4 times. */
-        const val CASES = 2 * 5 * 4
+        /** 2 subscription states x 5 counter values x 7 times. */
+        const val CASES = 2 * 5 * 7
     }
 }

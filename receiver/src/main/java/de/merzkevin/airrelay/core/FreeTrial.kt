@@ -151,9 +151,18 @@ object UsagePrefs {
     )
 }
 
-/** The trial counter on top of [KeyValueStore]. Survives a restart because the store does. */
+/**
+ * The trial counter on top of [KeyValueStore]. Survives a restart because the store does.
+ * A missing or unreadable value counts as 0 used; values outside 0..3 are clamped.
+ */
 class TrialCounter(private val store: KeyValueStore) {
-    val used: Int get() = store.getInt(UsagePrefs.KEY_TRIAL_USED, 0).coerceAtLeast(0)
+    val used: Int get() = readUsed().coerceIn(0, FreeTrialRules.FREE_TRANSFERS)
+
+    private fun readUsed(): Int = try {
+        store.getInt(UsagePrefs.KEY_TRIAL_USED, 0)
+    } catch (e: RuntimeException) {
+        0
+    }
 
     /** Counts one free transfer; false if it could not be stored (then it must not start). */
     fun countOne(): Boolean = store.commitOrUndo(ints = mapOf(UsagePrefs.KEY_TRIAL_USED to used + 1))
@@ -245,10 +254,14 @@ class FreeTrialSession(
         fun warn()
         /** The 15 minutes are over: end mirroring and video, show the lock screen. */
         fun timeUp()
+        /** The free transfer could not be counted ([onMediaArrived]): end it, show the lock screen. */
+        fun countFailed()
     }
 
     private val lock = Any()
     private var generation = 0
+    /** Whether the running free transfer is counted yet ([onMediaArrived]). */
+    private var counted = false
     /** Clock of the last time-up, -1 if none pending: see [FreeTrialRules.RECONNECT_QUIET_MS].
      *  Set only by a time-up, never by a held request, so the hold is 5 minutes at most. */
     private var timeUpAtMs = -1L
@@ -259,11 +272,13 @@ class FreeTrialSession(
     }
 
     /**
-     * A sender's first SETUP, before the gate is asked ([LicenseGate.admitsSender]). Starts and
-     * counts a free transfer if one is due; a transfer that runs already goes on uncounted
-     * (a second connection of the same iPhone, e.g. mirroring to video). Shortly after a
-     * time-up the request is held instead ([reconnectHeld]): nothing is counted, the gate stays
-     * closed, and the lock screen keeps its "15 minutes are over" line.
+     * A sender's first SETUP, before the gate is asked ([LicenseGate.admitsSender]). Starts a
+     * free transfer if one is due, with its 15 minutes running from now, but does not count it
+     * yet: it is counted by [onMediaArrived], when picture or sound really arrives. A connection
+     * that breaks off before that uses nothing. A transfer that runs already goes on (a second
+     * connection of the same iPhone, e.g. mirroring to video). Shortly after a time-up the
+     * request is held instead ([reconnectHeld]): the gate stays closed, and the lock screen keeps
+     * its "15 minutes are over" line.
      */
     fun onSenderAsks() {
         val started: Int
@@ -275,13 +290,10 @@ class FreeTrialSession(
             }
             when (d) {
                 TrialDecision.START_FREE -> {
-                    if (!counter.countOne()) {
-                        return
-                    }
                     timeUpAtMs = -1
-                    LicenseGate.trialUsed = counter.used
+                    counted = false
                     LicenseGate.trialLock = null
-                    LicenseGate.freeSinceMs = clock()
+                    LicenseGate.freeSinceMs = now
                     started = ++generation
                 }
                 TrialDecision.USED_UP -> {
@@ -295,6 +307,33 @@ class FreeTrialSession(
             schedule(started)
         }
         actions.changed()
+    }
+
+    /**
+     * THE place where a free transfer is counted: the first picture is on screen (mirroring:
+     * VideoRenderer's first rendered frame; HLS video: the player is ready) or the sound of a
+     * sound-only transfer starts. Any thread. Counts once per free transfer; a subscriber is
+     * never counted. If the count cannot be stored the transfer ends at once
+     * ([Actions.countFailed]): a free transfer that is not stored must not run.
+     */
+    fun onMediaArrived() {
+        val stored = synchronized(lock) {
+            if (LicenseGate.freeSinceMs < 0 || counted || LicenseGate.subscribed()) {
+                return
+            }
+            if (counter.countOne()) {
+                counted = true
+                LicenseGate.trialUsed = counter.used
+                true
+            } else {
+                end(null, null)
+                false
+            }
+        }
+        actions.changed()
+        if (!stored) {
+            actions.countFailed()
+        }
     }
 
     /**
@@ -366,9 +405,10 @@ class FreeTrialSession(
             if (reason == TrialDecision.TIME_UP) {
                 timeUpAtMs = clock()
             }
-            if (LicenseGate.subscribed() && counter.refundOne()) {
+            if (counted && LicenseGate.subscribed() && counter.refundOne()) {
                 LicenseGate.trialUsed = counter.used
             }
+            counted = false
         }
         return true
     }

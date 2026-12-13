@@ -127,6 +127,9 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
 
     /** Player state goes to native code on the server thread, like every other native call. */
     private val hlsReporter = HlsVideo.Reporter { position, duration, rate, ready ->
+        if (ready) {
+            trial.onMediaArrived()
+        }
         server.post { if (handle != 0L) NativeBridge.nativeUpdatePlaybackInfo(handle, position, duration, rate, ready) }
     }
 
@@ -453,6 +456,17 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
             stopMirroring()
             bringToFront(FrontReason.SENDER_REFUSED)
         }
+
+        /** Any thread (the first picture or sound): stopped on the main thread. */
+        override fun countFailed() {
+            main.post {
+                Log.w(TAG, "free transfer could not be counted, stopped")
+                hls?.stop()
+                stopMirroring()
+                Subscriptions.onSenderRefused()
+                bringToFront(FrontReason.SENDER_REFUSED)
+            }
+        }
     }
 
     /** A picture or sound arrived: today counts as a day with a successful transfer
@@ -534,6 +548,7 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
         Log.i(TAG, "audio ct=$ct spf=$spf screen=$usingScreen")
         if (!usingScreen) {
             update { it.copy(audioSession = true) }
+            trial.onMediaArrived()
             recordSuccessfulTransfer()
         }
     }
@@ -558,6 +573,7 @@ class ReceiverService : Service(), NativeCallbacks, VideoRenderer.Listener {
 
     override fun onFirstFrameRendered() {
         update { it.copy(firstFrameShown = true) }
+        trial.onMediaArrived()
         recordSuccessfulTransfer()
     }
 
